@@ -1,0 +1,591 @@
+import XCTest
+@testable import ManualAnalysis
+
+@MainActor
+final class AnalysisModelTests: XCTestCase {
+    private func makeStore() -> GameStore { GameStore(inMemory: true) }
+
+    private let pgn = """
+    [White "me"]
+    [Black "them"]
+    [Result "*"]
+
+    1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 *
+    """
+
+    private func makeModel() -> (AnalysisModel, GameStore) {
+        let store = makeStore()
+        let r = GameImporter.parse(pgn, source: "pgn", myNames: ["me"])
+        store.addNow(r.games)
+        let model = AnalysisModel(game: store.load(store.summaries[0].id)!, store: store, hideFuture: false)
+        return (model, store)
+    }
+
+    func testNavigationAndVariation() {
+        let (m, store) = makeModel()
+        XCTAssertTrue(m.atRoot)
+        m.forward(); m.forward()
+        XCTAssertEqual(m.node.san, "e5")
+        // Play a new move as White → variation off the main line.
+        m.play(UCIMove(uci: "d2d4")!)
+        XCTAssertEqual(m.node.san, "d4")
+        XCTAssertTrue(m.inVariation)
+        m.exitVariation()
+        XCTAssertEqual(m.node.san, "e5")
+        XCTAssertFalse(m.inVariation)
+        XCTAssertEqual(store.load(m.game.id)?.tree.count, 10, "persisted into the store")
+        XCTAssertEqual(store.summaries[0].status, .inProgress)
+        store.flush()
+        XCTAssertEqual(store.load(m.game.id)?.tree.count, 10, "written to SQLite")
+    }
+
+    func testAnnotationsAndRows() {
+        let (m, _) = makeModel()
+        m.toEnd()
+        XCTAssertEqual(m.node.san, "Nf6")
+        m.back(); m.back()   // a6
+        XCTAssertEqual(m.node.san, "a6")
+        m.verdict = .mistake
+        m.toggleTag(.wrongPlan)
+        m.toggleCritical()
+        m.think = ThinkNote(candidates: "Nf6", threats: "Bxc6", plan: "", assessment: .equal)
+        XCTAssertEqual(m.criticalIDs.count, 1)
+        XCTAssertTrue(m.exportPGN().contains("a6?"))
+        XCTAssertTrue(m.exportPGN().contains("Wrong plan"))
+        // Clearing the verdict clears the tags.
+        m.verdict = nil
+        XCTAssertTrue(m.tags.isEmpty)
+        // Rows: one main-line row with 8 move tokens when there are no variations or comments.
+        let rows = m.rows
+        XCTAssertEqual(rows.count, 1)
+        XCTAssertEqual(rows[0].tokens.count, 8)
+        m.hideFuture = true
+        XCTAssertEqual(m.rows[0].tokens.count, 6, "only the path to the current move")
+    }
+
+    func testChecklistThenMarkAnalyzed() {
+        let (m, store) = makeModel()
+        for step in ChecklistStep.allCases { m.toggle(step) }
+        XCTAssertEqual(ChecklistStep.allCases.count, 3)
+        XCTAssertEqual(m.status, .inProgress, "ticking steps no longer finishes the game by itself")
+        XCTAssertTrue(m.allStepsDone)
+        m.markAnalyzed()
+        XCTAssertEqual(m.status, .done)
+        store.flush()
+        XCTAssertNotNil(store.load(m.game.id)?.analyzedAt)
+        XCTAssertEqual(store.stats().done, 1)
+    }
+
+    func testQuestionsAndTimer() {
+        let (m, store) = makeModel()
+        m.addQuestion("Was 3. Bb5 the right idea?")
+        m.addQuestion("   ")
+        XCTAssertEqual(m.questions.count, 1)
+        XCTAssertEqual(m.game.openQuestions, 1)
+        m.setQuestion(m.questions[0].id, answer: "Probably; it pressures e5 and keeps options.")
+        XCTAssertEqual(m.game.openQuestions, 0)
+        XCTAssertTrue(m.timerRunning, "adding a question is an edit: the timer started itself")
+        m.toggleTimer()
+        XCTAssertFalse(m.timerRunning)
+        m.toggleTimer()
+        XCTAssertTrue(m.timerRunning)
+        m.stopTimer()
+        XCTAssertGreaterThanOrEqual(m.analysisSeconds, 0)
+        store.flush()
+        let back = store.load(m.game.id)!
+        XCTAssertEqual(back.questions.first?.answer, "Probably; it pressures e5 and keeps options.")
+        XCTAssertEqual(store.summaries[0].openQuestions, 0)
+        XCTAssertEqual(store.searchNotes("pressures"), [m.game.id], "questions are searchable")
+        m.addQuestion("Open one")
+        store.flush()
+        XCTAssertEqual(store.withOpenQuestions().count, 1)
+        XCTAssertEqual(store.stats().openQuestions, 1)
+    }
+
+    func testImprovementBeforeVerdict() {
+        let (m, store) = makeModel()
+        m.forward(); m.forward(); m.forward(); m.forward(); m.forward()   // 3. Bb5 (mine)
+        XCTAssertEqual(m.node.san, "Bb5")
+        m.verdict = .mistake
+        XCTAssertTrue(m.alternativeLines.isEmpty)
+        XCTAssertNil(m.improvement)
+        store.flush()
+        XCTAssertEqual(store.stats().mistakes, 1)
+        XCTAssertEqual(store.stats().improved, 0)
+        // Enter the better move from the board.
+        let mistake = m.current
+        m.beginImprovementFromBoard()
+        XCTAssertEqual(m.node.san, "Nc6", "board sits on the position before the mistake")
+        m.play(UCIMove(uci: "f1b5")!)                     // the same move: refused
+        XCTAssertNil(m.improvement)
+        m.play(UCIMove(uci: "f1c4")!)                     // Bc4 becomes a sibling line and the improvement
+        XCTAssertEqual(m.current, mistake, "back on the mistake")
+        XCTAssertEqual(m.improvement?.san, "Bc4")
+        XCTAssertEqual(m.alternativeLines.map(\.san), ["Bc4"])
+        m.improvementWhy = "develops with a view on f7"
+        XCTAssertTrue(m.exportPGN().contains("Better was Bc4: develops with a view on f7"))
+        store.flush()
+        XCTAssertEqual(store.stats().improved, 1)
+        // Choosing an existing alternative line works too, and clearing.
+        m.chooseImprovement(nil)
+        XCTAssertNil(m.improvement)
+        m.chooseImprovement("f1c4")
+        XCTAssertEqual(m.improvement?.san, "Bc4")
+        m.exploreImprovement()
+        XCTAssertEqual(m.node.san, "Bc4")
+        XCTAssertTrue(m.inVariation)
+    }
+
+    func testReviewAsksForTheImprovement() {
+        let (m, _) = makeModel()
+        m.forward(); m.forward(); m.forward(); m.forward(); m.forward()   // 3. Bb5 (mine)
+        m.verdict = .blunder
+        m.beginImprovementFromBoard()
+        m.play(UCIMove(uci: "f1c4")!)
+        m.toggleCritical()
+        m.status = .done
+        m.startReview()
+        XCTAssertEqual(m.node.san, "Nc6")
+        m.play(UCIMove(uci: "f1b5")!)                     // the old mistake again
+        XCTAssertEqual(m.review?.repeated, 1)
+        XCTAssertEqual(m.review?.matched, 0)
+        XCTAssertTrue(m.feedback?.contains("Bc4 was better") ?? false)
+        let (m2, _) = makeModel()
+        m2.forward(); m2.forward(); m2.forward(); m2.forward(); m2.forward()
+        m2.verdict = .blunder
+        m2.beginImprovementFromBoard()
+        m2.play(UCIMove(uci: "f1c4")!)
+        m2.status = .done
+        m2.startReview()
+        m2.play(UCIMove(uci: "f1c4")!)                    // the improvement
+        XCTAssertEqual(m2.review?.matched, 1)
+        XCTAssertTrue(m2.feedback?.hasPrefix("Yes: Bc4") ?? false)
+    }
+
+    func testStoreQueriesAndSearch() {
+        let (m, store) = makeModel()
+        m.toEnd()
+        m.verdict = .blunder
+        m.toggleTag(.missedThreat)
+        m.toggleTag(.timePressure)
+        m.toggleCritical()
+        m.comment = "the knight was hanging on the rim"
+        m.lesson = "Check every capture before castling"
+        store.flush()
+        XCTAssertEqual(store.stats().critical, 1)
+        XCTAssertEqual(store.tagCounts().map(\.0).sorted { $0.rawValue < $1.rawValue }, [.missedThreat, .timePressure])
+        XCTAssertEqual(store.verdictCounts()[.blunder], nil, "Nf6 is the opponent's move")
+        XCTAssertEqual(store.searchNotes("hanging"), [m.game.id])
+        XCTAssertEqual(store.searchNotes("castl"), [m.game.id], "prefix match")
+        XCTAssertTrue(store.searchNotes("rook").isEmpty)
+        XCTAssertEqual(store.lessons().first?.lesson, "Check every capture before castling")
+        // Sidebar context-menu edits reach the open model.
+        store.setMyColor(m.game.id, .black)
+        XCTAssertEqual(store.lastChanged, m.game.id)
+        XCTAssertEqual(store.load(m.game.id)?.myColor, .black)
+        store.flush()
+        XCTAssertEqual(store.verdictCounts()[.blunder], 1, "now Nf6 is mine")
+        store.delete(m.game.id)
+        XCTAssertNil(store.load(m.game.id))
+        XCTAssertEqual(store.stats().games, 0)
+        XCTAssertEqual(store.stats().critical, 0, "cascade")
+    }
+
+    func testBulkImportDedup() async {
+        let store = makeStore()
+        let r = GameImporter.parse(pgn, source: "pgn", myNames: ["me"])
+        let added = await store.add(r.games + r.games)
+        XCTAssertEqual(added, 1)
+        let again = await store.add(r.games)
+        XCTAssertEqual(again, 0)
+        XCTAssertEqual(store.count, 1)
+    }
+
+    func testCandidatesAndScoring() {
+        let (m, store) = makeModel()
+        m.forward(); m.forward()                  // after 1... e5, me (White) to move; game: 2. Nf3
+        m.enteringCandidates = true
+        m.play(UCIMove(uci: "g1f3")!)             // listed, not played
+        m.play(UCIMove(uci: "f1c4")!)
+        m.play(UCIMove(uci: "g1f3")!)             // duplicate ignored
+        XCTAssertEqual(m.node.san, "e5", "candidate mode does not move")
+        XCTAssertEqual(m.candidates.map(\.san), ["Nf3", "Bc4"])
+        XCTAssertEqual(m.candidateHitHere, true, "2. Nf3 is among them")
+        m.removeCandidate("g1f3")
+        XCTAssertEqual(m.candidateHitHere, false)
+        m.addCandidate(UCIMove(uci: "g1f3")!)
+        XCTAssertTrue(m.exportPGN().contains("Candidates: Bc4, Nf3."))
+        // Exploring a candidate makes a variation and leaves candidate mode.
+        m.exploreCandidate("f1c4")
+        XCTAssertEqual(m.node.san, "Bc4")
+        XCTAssertTrue(m.inVariation)
+        XCTAssertFalse(m.enteringCandidates)
+        XCTAssertEqual(m.currentMoveWasCandidate, true)
+        m.exitVariation(); m.forward()            // 2. Nf3
+        XCTAssertEqual(m.currentMoveWasCandidate, true)
+        XCTAssertEqual(m.candidatesBeforeCurrent, ["Bc4", "Nf3"])
+        store.flush()
+        XCTAssertEqual(store.candidateStats(), GameStore.CandidateStats(scored: 1, hits: 1))
+        // Saved trees from before candidates existed still decode.
+        let old = Data("{\"id\":\"\(UUID().uuidString)\",\"fen\":\"\(Position.startFEN)\",\"ply\":0}".utf8)
+        XCTAssertNoThrow(try JSONDecoder.store.decode(GameNode.self, from: old))
+    }
+
+    func testQueueAndOpenings() {
+        let store = makeStore()
+        let lost = pgn.replacingOccurrences(of: "[Result \"*\"]", with: "[Result \"0-1\"]\n[Opening \"Ruy Lopez: Morphy Defense\"]\n[TimeControl \"900+10\"]\n[WhiteElo \"1400\"]\n[BlackElo \"1600\"]")
+        let won = pgn.replacingOccurrences(of: "[Result \"*\"]", with: "[Result \"1-0\"]\n[Opening \"Ruy Lopez: Berlin\"]\n[TimeControl \"600\"]")
+            .replacingOccurrences(of: "4. Ba4 Nf6", with: "4. Bxc6 dxc6")
+        store.addNow(GameImporter.parse(lost + "\n\n" + won, source: "pgn", myNames: ["me"]).games)
+        XCTAssertEqual(store.count, 2)
+        let q = store.queue()
+        XCTAssertEqual(q.count, 2)
+        XCTAssertEqual(q[0].game.outcome, .loss, "the loss ranks first")
+        XCTAssertTrue(q[0].reasons.contains("loss"))
+        XCTAssertTrue(q[0].reasons.contains("stronger opponent"))
+        XCTAssertTrue(q[0].reasons.contains("under 25 moves"))
+        XCTAssertTrue(q[0].reasons.contains("15|10"), "the slower rapid control earns a point")
+        let o = store.byOpening()
+        XCTAssertEqual(o.count, 1)
+        XCTAssertEqual(o[0].family, "Ruy Lopez")
+        XCTAssertEqual(o[0].games, 2)
+        XCTAssertEqual(o[0].scorePct, 50)
+        XCTAssertEqual(openingFamily("Sicilian Defense Open 2 Nf3 d6"), "Sicilian Defense")
+        XCTAssertEqual(openingFamily(nil), "Unknown opening")
+        store.setStatus(q[0].game.id, .done)
+        XCTAssertEqual(store.queue().count, 1)
+    }
+
+    func testUndoRedo() {
+        let (m, store) = makeModel()
+        let um = UndoManager()
+        um.groupsByEvent = false
+        m.undoManager = um
+        m.forward(); m.forward()
+        m.play(UCIMove(uci: "d2d4")!)          // variation
+        XCTAssertEqual(m.node.san, "d4")
+        XCTAssertTrue(um.canUndo)
+        XCTAssertEqual(um.undoActionName, "Play d4")
+        um.undo()
+        XCTAssertEqual(m.node.san, "e5", "board goes back to where you were")
+        XCTAssertEqual(m.tree.count, 9, "the variation is gone")
+        XCTAssertTrue(um.canRedo)
+        um.redo()
+        XCTAssertEqual(m.node.san, "d4")
+        XCTAssertEqual(m.tree.count, 10)
+        m.verdict = .mistake
+        m.toggleTag(.calculation)
+        um.undo()
+        XCTAssertEqual(m.verdict, .mistake)
+        XCTAssertTrue(m.tags.isEmpty)
+        um.undo()
+        XCTAssertNil(m.verdict)
+        m.deleteCurrentLine()
+        XCTAssertEqual(m.node.san, "e5")
+        um.undo()
+        XCTAssertEqual(m.node.san, "d4", "deleted line restored, position too")
+        store.flush()
+        XCTAssertEqual(store.load(m.game.id)?.tree.count, 10, "undo state is what gets saved")
+        // Typing is not an undo step of the model (the text field owns that).
+        let steps = um.canUndo
+        m.comment = "typed"
+        XCTAssertEqual(um.canUndo, steps)
+    }
+
+    func testSpacedReview() {
+        let (m, store) = makeModel()
+        XCTAssertFalse(m.canReview, "nothing flagged, not analyzed")
+        m.forward(); m.forward(); m.forward()   // 2. Nf3 (mine)
+        m.toggleCritical()
+        m.forward(); m.forward()                // 3. Bb5 (mine)
+        m.verdict = .mistake
+        m.status = .done
+        XCTAssertEqual(m.reviewTargets.count, 1, "critical moments win over verdicts")
+        XCTAssertTrue(m.canReview)
+        XCTAssertFalse(m.reviewDue, "first review is three days out")
+        XCTAssertEqual(reviewDueDate(analyzedAt: Date(timeIntervalSince1970: 0), lastReviewedAt: nil, reviewCount: 0),
+                       Calendar.current.date(byAdding: .day, value: 3, to: Date(timeIntervalSince1970: 0)))
+        XCTAssertNil(reviewDueDate(analyzedAt: Date(), lastReviewedAt: nil, reviewCount: 3), "three reviews and done")
+        m.startReview()
+        XCTAssertTrue(m.reviewRunning)
+        XCTAssertTrue(m.hideFuture)
+        XCTAssertEqual(m.node.san, "e5", "sits on the position before the critical move")
+        m.play(UCIMove(uci: "b1c3")!)           // wrong: game had Nf3, no improvement recorded
+        XCTAssertEqual(m.node.san, "Nf3", "revealed")
+        XCTAssertEqual(m.review?.finished, true, "that was the only target")
+        XCTAssertEqual(m.review?.matched, 0)
+        XCTAssertEqual(m.review?.repeated, 0)
+        XCTAssertEqual(m.game.reviews.count, 1)
+        XCTAssertEqual(m.game.reviewCount, 1)
+        store.flush()
+        XCTAssertEqual(store.load(m.game.id)?.reviews.count, 1)
+        XCTAssertEqual(store.summaries[0].reviewCount, 1)
+        // A due review goes to the top of the queue.
+        store.modify(m.game.id) { g in g.analyzedAt = Calendar.current.date(byAdding: .day, value: -40, to: Date()); g.reviews = [] }
+        XCTAssertTrue(store.summaries[0].isReviewDue)
+        XCTAssertEqual(store.queue().first?.reasons.first, "review due")
+        XCTAssertEqual(store.dueReviews().count, 1)
+    }
+
+    func testReviewFallsBackToMistakesAndAdvances() {
+        let (m, _) = makeModel()
+        m.forward(); m.forward(); m.forward()   // 2. Nf3 mine
+        m.verdict = .blunder
+        m.forward(); m.forward()                // 3. Bb5 mine
+        m.verdict = .mistake
+        m.status = .done
+        XCTAssertEqual(m.reviewTargets.count, 2)
+        m.startReview()
+        m.play(UCIMove(uci: "g1f3")!)           // right
+        XCTAssertEqual(m.review?.matched, 1)
+        XCTAssertEqual(m.review?.revealed, true)
+        m.forward()                              // → next target
+        XCTAssertEqual(m.node.san, "Nc6", "before 3. Bb5")
+        m.play(UCIMove(uci: "f1b5")!)
+        XCTAssertEqual(m.review?.finished, true)
+        XCTAssertEqual(m.review?.matched, 2)
+        XCTAssertEqual(m.game.reviews.last?.asked, 2)
+    }
+
+    func testRapidOnlyAtImportAndOnLoad() {
+        let store = makeStore()
+        // Distinct links, otherwise the untagged copy of the same moves is a duplicate by fingerprint.
+        let rapid = pgn.replacingOccurrences(of: "[Result \"*\"]", with: "[Result \"0-1\"]\n[TimeControl \"600\"]\n[Link \"https://example.org/rapid\"]")
+        let blitz = pgn.replacingOccurrences(of: "[Result \"*\"]", with: "[Result \"0-1\"]\n[TimeControl \"180+2\"]\n[Link \"https://example.org/blitz\"]")
+        let r = GameImporter.parse(rapid + "\n\n" + blitz + "\n\n" + pgn, source: "pgn", myNames: ["me"])
+        XCTAssertEqual(r.games.count, 2, "rapid and untagged stay")
+        XCTAssertEqual(r.notRapid, 1)
+        store.addNow(r.games)
+        XCTAssertEqual(store.count, 2)
+        // A game that slipped in earlier with another class is purged on load.
+        var g = r.games[0]
+        g.headers.fields["TimeControl"] = "60"
+        g.headers.fields["Link"] = "https://example.org/bullet"
+        g.fingerprint = "bullet"
+        g.id = UUID()
+        try? store.dbQueue.write { db in try Database.save(g, in: db) }
+        store.reloadSummaries()
+        XCTAssertEqual(store.count, 3)
+        XCTAssertEqual(store.purgeNonRapid(), 1)
+        XCTAssertEqual(store.count, 2)
+        XCTAssertTrue(store.summaries.allSatisfy { $0.timeClass == nil || $0.timeClass == "rapid" })
+    }
+
+    func testClockStory() {
+        let store = makeStore()
+        let timed = """
+        [White "me"]
+        [Black "them"]
+        [Result "*"]
+        [TimeControl "600"]
+
+        1. e4 {[%clk 0:09:58]} e5 {[%clk 0:09:57]} 2. Nf3 {[%clk 0:09:40]} Nc6 {[%clk 0:09:55]} 3. Bb5 {[%clk 0:00:50]} a6 {[%clk 0:09:50]} *
+        """
+        store.addNow(GameImporter.parse(timed, source: "pgn", myNames: ["me"]).games)
+        let m = AnalysisModel(game: store.load(store.summaries[0].id)!, store: store, hideFuture: false)
+        m.forward()
+        XCTAssertEqual(m.currentSpent, 2)
+        m.forward(); m.forward()                 // 2. Nf3: 9:58 → 9:40
+        XCTAssertEqual(m.currentSpent, 18)
+        XCTAssertEqual(m.clockStory, "took 18 s · 9:40 left")
+        m.forward(); m.forward()                 // 3. Bb5 with 50 s left
+        XCTAssertTrue(m.isUnderPressure(m.current))
+        XCTAssertTrue(m.clockStory?.hasSuffix("time pressure") ?? false)
+    }
+
+    func testMistakeTagsRoundTripAndGroups() {
+        XCTAssertEqual(MistakeTag.tags(in: .thinking).count, 6)
+        XCTAssertEqual(MistakeTag(rawValue: "impatience")?.label, "Impulsive / rushed")
+        XCTAssertEqual(Set(MistakeTag.allCases.map(\.group)).count, 4)
+    }
+
+    func testRedLightsAndAfterCheck() {
+        let (m, store) = makeModel()
+        XCTAssertTrue(store.redLights.isEmpty)
+        m.lesson = "Count the defenders before taking on f7"
+        m.makeRedLight(forOpening: false)
+        store.addRedLight("  ")
+        XCTAssertEqual(store.redLights.count, 1)
+        XCTAssertNil(store.redLights[0].opening)
+        XCTAssertEqual(store.redLights[0].gameId, m.game.id)
+        store.addRedLight("Do not grab the b2 pawn", opening: "Sicilian Defense")
+        XCTAssertEqual(store.redLights(for: "Sicilian Defense: Najdorf").count, 2)
+        XCTAssertEqual(store.redLights(for: "Ruy Lopez").count, 1, "opening-specific ones stay with their family")
+        XCTAssertEqual(m.redLights.count, 1, "this game has no opening tag")
+        store.updateRedLight(store.redLights[0].id, text: "Never grab b2")
+        XCTAssertTrue(store.redLights.contains { $0.text == "Never grab b2" })
+        store.deleteRedLight(store.redLights[0].id)
+        XCTAssertEqual(store.redLights.count, 1)
+        // After-check note and improvement check.
+        m.afterCheck = "Bc4 was fine but Qf3 was even stronger"
+        m.forward(); m.forward(); m.forward(); m.forward(); m.forward()
+        m.verdict = .mistake
+        m.beginImprovementFromBoard()
+        m.play(UCIMove(uci: "f1c4")!)
+        m.improvementCheck = .refuted
+        store.flush()
+        XCTAssertEqual(store.load(m.game.id)?.afterCheck, "Bc4 was fine but Qf3 was even stronger")
+        XCTAssertEqual(store.searchNotes("stronger"), [m.game.id])
+        XCTAssertEqual(store.stats().refuted, 1)
+        XCTAssertEqual(store.stats().confirmed, 0)
+        m.improvementCheck = .confirmed
+        store.flush()
+        XCTAssertEqual(store.stats().confirmed, 1)
+        XCTAssertGreaterThan(m.treeIdealHeight, 100)
+    }
+
+    func testLegacyThinkTextMergesIntoTheNote() {
+        let store = makeStore()
+        let r = GameImporter.parse(pgn, source: "pgn", myNames: ["me"])
+        var g = r.games[0]
+        let e4 = g.tree.mainLine[0]
+        g.tree.update(e4) { $0.comment = "old note"; $0.think = ThinkNote(candidates: "e4, d4", threats: "", plan: "grab space", assessment: .equal) }
+        g.afterCheck = "Engine agreed."
+        store.addNow([g])
+        let m = AnalysisModel(game: store.load(g.id)!, store: store, hideFuture: false)
+        m.forward()
+        XCTAssertEqual(m.comment, "old note\n\n## Candidates\ne4, d4\n\n## Plan\ngrab space")
+        XCTAssertEqual(m.think.assessment, .equal, "the structured assessment stays")
+        XCTAssertTrue(m.think.candidates.isEmpty)
+        XCTAssertTrue(m.impressions.hasSuffix("## After the check\nEngine agreed."))
+        XCTAssertTrue(m.afterCheck.isEmpty)
+        store.flush()
+        XCTAssertEqual(store.load(g.id)?.tree[e4]?.comment, m.comment, "merged once and saved")
+    }
+
+    func testNotesOverviewAndMarkdownExport() {
+        let (m, _) = makeModel()
+        XCTAssertTrue(m.notesOverview.isEmpty)
+        m.comment = "Opening thoughts"
+        m.forward(); m.forward(); m.forward()      // 2. Nf3
+        m.comment = "## Candidates\n- Nf3 **develops**\n\n## Plan\nCastle fast"
+        m.verdict = .good
+        m.toggleCritical()
+        m.play(UCIMove(uci: "b8c6")!); m.play(UCIMove(uci: "d2d4")!)   // variation 3. d4
+        m.comment = "the gambit line"
+        m.lesson = "Develop before adventures"
+        m.addQuestion("Was 2. Nf3 best?")
+        let overview = m.notesOverview
+        XCTAssertEqual(overview.map(\.label), ["Game", "2. Nf3!", "3. d4"])
+        XCTAssertEqual(overview[1].firstLine, "Candidates")
+        XCTAssertFalse(overview[2].mainLine)
+        XCTAssertEqual(m.noteTitle, "Note on 3. d4")
+        let md = m.exportMarkdown()
+        XCTAssertTrue(md.hasPrefix("# me – them\n"))
+        XCTAssertTrue(md.contains("## Lesson\nDevelop before adventures"))
+        XCTAssertTrue(md.contains("- **Was 2. Nf3 best?** — open"))
+        XCTAssertTrue(md.contains("### 2. Nf3!\n_Good move · critical_\n\n## Candidates\n- Nf3 **develops**"))
+        XCTAssertTrue(md.contains("### 3. d4 (variation)"))
+        XCTAssertTrue(md.contains("## Before the game\nOpening thoughts"))
+        m.focusNote()
+        XCTAssertEqual(m.noteFocusToken, 1)
+        XCTAssertEqual(AnalysisModel.positionTemplate, AppConfig.defaultPositionTemplate)
+    }
+
+    func testDecisionsStepsAndAutoTimer() async {
+        let (m, _) = makeModel()                       // me = White
+        XCTAssertFalse(m.timerRunning)
+        m.nextDecision()                                // root → 1. e4? no: root is my turn already; from root, nextDecision moves to after 1... e5
+        XCTAssertEqual(m.node.san, "e5", "lands where it is my move again")
+        XCTAssertTrue(m.isMyTurn)
+        m.nextDecision()
+        XCTAssertEqual(m.node.san, "Nc6")
+        m.previousDecision()
+        XCTAssertEqual(m.node.san, "e5")
+        XCTAssertEqual(m.currentMoveNumber, 1)
+        XCTAssertEqual(m.mainLineMoveCount, 4)
+        XCTAssertEqual(m.progress, 0.25, accuracy: 0.001)
+        XCTAssertEqual(m.currentStep, .play)
+        m.toggle(.play)
+        XCTAssertEqual(m.currentStep, .think)
+        XCTAssertTrue(m.timerRunning, "the first edit starts the timer")
+        m.startStep(.play)
+        XCTAssertTrue(m.atRoot)
+        XCTAssertTrue(m.autoplay)
+        XCTAssertEqual(m.panel, .think)
+        try? await Task.sleep(for: .milliseconds(1300))
+        XCTAssertFalse(m.atRoot, "autoplay advanced")
+        m.stopAutoplay()
+        XCTAssertEqual(m.decisionCount, 4)
+        m.toStart(); m.toggle(.play)   // untick so currentStep is .play again for the next assertion
+        m.toggle(.play)
+        m.startStep(.lesson)
+        XCTAssertEqual(m.panel, .game)
+        XCTAssertFalse(m.autoplay)
+        m.completeCurrentStep()                     // ticks Think, moves on to Lesson
+        XCTAssertEqual(m.currentStep, .lesson)
+        XCTAssertTrue(m.isDone(.think))
+        XCTAssertNil(m.boardModeColor)
+        m.enteringCandidates = true
+        XCTAssertNotNil(m.boardModeColor)
+    }
+
+    func testRevisitUnevaluatedAndTransitions() {
+        let store = makeStore()
+        // A longer game with a sacrifice (Bxf7+ losing a bishop for a pawn), queens off → endgame.
+        let longPGN = """
+        [White "me"]
+        [Black "them"]
+        [Result "*"]
+        [TimeControl "600"]
+
+        1. e4 e5 2. Nf3 Nc6 3. Bc4 Nf6 4. d3 Bc5 5. O-O d6 6. c3 O-O 7. Bg5 h6 8. Bh4 g5 9. Bg3 Bg4 10. Nbd2 Nh5 11. Bxf7+ Rxf7 12. Nxe5 Nxg3 13. Nxg4 Nxf1 14. Qxf1 Bxf2+ 15. Qxf2 Rxf2 16. Kxf2 Qf6+ 17. Nxf6+ Kf7 18. Nd5 Rf8 *
+        """
+        store.addNow(GameImporter.parse(longPGN, source: "pgn", myNames: ["me"]).games)
+        let m = AnalysisModel(game: store.load(store.summaries[0].id)!, store: store, hideFuture: false)
+        // Revisit marks.
+        m.forward(); m.forward(); m.forward()
+        XCTAssertFalse(m.revisit)
+        m.toggleRevisit()
+        XCTAssertTrue(m.revisit)
+        XCTAssertNotNil(m.node.revisitAt)
+        XCTAssertEqual(m.revisitIDs.count, 1)
+        XCTAssertTrue(m.exportPGN().contains("Revisit."))
+        m.toStart()
+        m.nextRevisit()
+        XCTAssertEqual(m.node.san, "Nf3")
+        store.flush()
+        XCTAssertEqual(store.queue().first?.reasons.contains("second pass: marked today"), true)
+        XCTAssertEqual(store.gamesWithRevisits().count, 1)
+        // An unevaluated line: a variation that just stops.
+        m.toStart(); m.forward(); m.forward()
+        m.play(UCIMove(uci: "d2d4")!)                      // 2. d4 variation, no words, no symbol
+        XCTAssertEqual(m.unevaluatedIDs.count, 1)
+        XCTAssertTrue(m.isUnevaluatedLeaf(m.current))
+        m.think = ThinkNote(assessment: .equal)
+        XCTAssertTrue(m.unevaluatedIDs.isEmpty, "a symbol is an evaluation")
+        m.think = ThinkNote()
+        m.comment = "the gambit is fine for Black"
+        XCTAssertTrue(m.unevaluatedIDs.isEmpty, "words are too")
+        // Transitions: opening at my first decision from move 10, the Bxf7+ sacrifice, queens off.
+        XCTAssertEqual(m.tree.mainLineSAN.count, 36, "the whole game parsed")
+        let kinds = m.transitions.map(\.kind)
+        XCTAssertTrue(kinds.contains(.opening))
+        XCTAssertTrue(kinds.contains(.commitment), "11. Bxf7+ gives a bishop for a pawn")
+        XCTAssertTrue(kinds.contains(.endgame), "both queens gone after 17. Nxf6+")
+        XCTAssertEqual(m.transitionsAssessed, 0)
+        if let t = m.transitions.first(where: { $0.kind == .commitment }) {
+            m.go(to: t.id)
+            XCTAssertEqual(m.node.san, "Nh5", "the position before my sacrifice")
+            XCTAssertEqual(m.transitionHere, .commitment)
+            m.think = ThinkNote(assessment: .whiteSlightly)
+            XCTAssertEqual(m.transitionsAssessed, 1)
+        }
+        // The next revisit mark from anywhere.
+        m.toEnd()
+        m.nextRevisit()
+        XCTAssertEqual(m.node.san, "Nf3")
+    }
+
+    func testReplayEndTicksTheStepAndReviewFallsBackToTransitions() async {
+        let (m, _) = makeModel()
+        m.startStep(.play)
+        try? await Task.sleep(for: .seconds(9.5))     // 8 plies at one a second, then the end
+        XCTAssertTrue(m.isDone(.play), "reaching the end ticks Play through")
+        XCTAssertTrue(m.atRoot, "and goes back to the start for the game notes")
+        XCTAssertEqual(m.currentStep, .think)
+        XCTAssertEqual(m.decisionIndex, 1)
+        // No flags, no verdicts: a review still has something to ask when transitions exist.
+        XCTAssertTrue(m.reviewTargets.isEmpty, "this short game has no transitions either")
+    }
+}

@@ -1,0 +1,93 @@
+name: ManualAnalysis
+packages:
+  GRDB:
+    url: https://github.com/groue/GRDB.swift
+    from: "7.0.0"
+options:
+  bundleIdPrefix: com.cybersecify
+  deploymentTarget:
+    macOS: "14.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.10"
+    MARKETING_VERSION: "0.2.0"
+    CURRENT_PROJECT_VERSION: "1"
+    DEVELOPMENT_TEAM: SC273R5D22
+    CODE_SIGN_STYLE: Automatic
+    # Universal: Apple silicon + Intel slices (ONLY_ACTIVE_ARCH keeps Debug builds fast).
+    ARCHS: "$(ARCHS_STANDARD)"
+    SWIFT_STRICT_CONCURRENCY: minimal
+  configs:
+    Debug:
+      ONLY_ACTIVE_ARCH: YES
+targets:
+  ManualAnalysis:
+    type: application
+    platform: macOS
+    sources:
+      - path: ManualAnalysis
+    dependencies:
+      - package: GRDB
+    entitlements:
+      path: ManualAnalysis/ManualAnalysis.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.network.client: true
+        com.apple.security.files.user-selected.read-write: true
+    info:
+      path: ManualAnalysis/Info.plist
+      properties:
+        CFBundleDisplayName: Think First
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        LSMinimumSystemVersion: "$(MACOSX_DEPLOYMENT_TARGET)"
+        LSApplicationCategoryType: public.app-category.board-games
+        NSPrincipalClass: NSApplication
+        ITSAppUsesNonExemptEncryption: false
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: PGN chess game
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes:
+              - com.cybersecify.pgn
+        UTImportedTypeDeclarations:
+          - UTTypeIdentifier: com.cybersecify.pgn
+            UTTypeDescription: PGN chess game
+            UTTypeConformsTo:
+              - public.plain-text
+            UTTypeTagSpecification:
+              public.filename-extension:
+                - pgn
+              public.mime-type:
+                - application/x-chess-pgn
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.cybersecify.manualanalysis
+        ENABLE_PREVIEWS: YES
+        ENABLE_HARDENED_RUNTIME: YES
+        COMBINE_HIDPI_IMAGES: YES
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+  ManualAnalysisTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: ManualAnalysisTests
+    dependencies:
+      - target: ManualAnalysis
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.cybersecify.manualanalysis.tests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/ManualAnalysis.app/Contents/MacOS/ManualAnalysis"
+        BUNDLE_LOADER: "$(TEST_HOST)"
+schemes:
+  ManualAnalysis:
+    build:
+      targets:
+        ManualAnalysis: all
+    test:
+      targets:
+        - ManualAnalysisTests
+    run:
+      config: Debug
