@@ -46,65 +46,60 @@ Owner's decision, 2026-11-18. If a feature needs an engine to work, it does not 
 
 ## Solo workflow
 
-Solo project — commit directly to `main`. No branches, no PRs. Tag at milestones
-(semver: `feat:` → minor, `fix:` → patch) and keep `MARKETING_VERSION` in `project.yml`
-in step with the latest tag. Commit prefixes: `feat:` and `fix:`.
+Solo project — commit directly to `main`. No branches, no PRs, no remote CI.
 
-## CI & tests
+### Three rules
 
-`just ci` is the pre-push gate: `xcodegen generate` → build → XCTest.
+1. **Always on `main`** — never create a branch; commit directly to `main`.
+2. **Push often** — `git push` after every commit or two (GitHub is the backup).
+3. **Deploy / tag at milestones** — build the DMG (`just notarize <build>`) when a
+   feature is done and working; `git tag` when a meaningful set of features is complete,
+   not on every build.
+
+### Commits
+
+Two prefixes only:
+
+- `feat:` — new features
+- `fix:` — everything else (bugs, deps, config, refactor, docs, cleanup)
+
+### Tagging (semver)
+
+- `feat:` work → bump **minor** (v0.1.0 → v0.2.0)
+- `fix:`-only work → bump **patch** (v0.1.0 → v0.1.1)
+
+```sh
+git tag vX.Y.Z && git push origin vX.Y.Z
+git describe --tags --abbrev=0   # latest tag
+```
+
+Keep `MARKETING_VERSION` in `project.yml` equal to the latest tag; the build number
+passed to `just notarize` must go up on every build.
+
+## CI
+
+`just ci` is the local pre-push gate — nothing reaches `main` without it green:
 
 ```
-edit → just ci (green) → git commit (feat:/fix:) → git push → [milestone] git tag
+edit → just ci (green) → git commit (feat:/fix:) → git push → [milestone] tag → [DMG]
 ```
 
+- The `ci` recipe chains **generate** (xcodegen, the install step) → **build** (the
+  compiler is the lint) → **test** (XCTest).
+- No GitHub Actions — deliberate for a solo project. The discipline is: don't push
+  without `just ci` green.
 - The `.xcodeproj` is gitignored and generated from `project.yml`; run `just generate`
   after adding or removing source files.
 - Tests (`ManualAnalysisTests`): ChessKit rules (perft, SAN), PGN tree parse/write
-  round-trips (variations, comments, NAGs, clocks), FEN export, tree editing, parse
-  throughput, the SQLite store (round-trip, dedup, Journal queries, FTS search, cascade
-  delete), the analysis model (navigation, variations, annotations, guess-the-move).
-- No remote CI — everything runs locally in seconds.
-- **Seeing the UI**: `ManualAnalysisTests/SnapshotTests.swift` renders the real views into
-  an offscreen window and writes PNGs to the app container's `tmp/` (paths printed as
-  `SNAPSHOT name: …`). Run `just snapshots` and open the files. Use this instead of
-  screenshots (the terminal has no screen-recording permission) and after any change to
-  a view inside `NavigationSplitView`.
-
-## Code shape
-
-- `AnalysisModel` is one class in five files: the core (state, persistence, undo,
-  navigation, annotation, export) and extensions `+Loop` (steps, timer, autoplay,
-  questions), `+Judging` (candidates, improvements), `+Insights` (revisit, unevaluated
-  lines, transitions, move rows, notes overview — all cached by `treeVersion`, which
-  `save()` and `refresh` bump), `+Review`. Members are internal, not private, for that
-  reason. Add a stored property to the core file only.
-- Debounced saves run off the main thread (`GameStore.saveInBackground`); the pending copy
-  stays until the write lands. `flush()` is the synchronous path for quit and tests.
-- Who the owner is lives in `AppConfig.identity` (sites, display name, the names that mark
-  their side). Do not read the username defaults anywhere else.
-- Logging: `Log.store`, `Log.net`, `Log.importer` (`os.Logger`, subsystem
-  `com.cybersecify.manualanalysis`).
-- `LiveSiteTests` are skipped unless their env var is set; `SnapshotTests` render PNGs.
-
-## SwiftUI pitfall (cost a day, 2026-11-18)
-
-**Never use `.fixedSize(horizontal: false, vertical: true)` on anything inside the
-`NavigationSplitView`.** On macOS 15 / Xcode 26 a `Text` with that modifier in the
-detail column blanks the entire split view, sidebar included, with no log output and no
-crash — the window shows only the toolbar. `Text` wraps on its own; drop the modifier.
-The snapshot tests catch this: a blank `snapshot-main.png` means it is back.
-
-## Distribution
-
-`just notarize <build>` = `xcodegen` → Release archive (`generic/platform=macOS`, universal)
-→ `-exportArchive` with `ExportOptions-DeveloperID.plist` (Xcode cloud-signs with the
-team's Developer ID; the identity is not in the local keychain, which is fine) →
-`notarytool` with the App Store Connect key `XXXXXXXXXX` (`~/.appstoreconnect/private_keys`)
-→ staple → DMG with an Applications link → notarize and staple the DMG →
-`dist/ManualAnalysis-<version>-<build>.dmg`. The build number must go up every time.
-No App Store / TestFlight record exists for this app (bundle
-`com.cybersecify.manualanalysis`); direct download is the only channel.
+  round-trips, FEN export, tree editing, parse throughput, the SQLite store (round-trip,
+  dedup, Journal queries, FTS search, cascade delete), the analysis model (navigation,
+  variations, annotations, candidates, improvements, review, steps, timer), site
+  clients' pure parts. `LiveSiteTests` run only with their env var set; `SnapshotTests`
+  render PNGs.
+- **Seeing the UI**: `just snapshots` renders the real views into an offscreen window
+  and prints PNG paths in the app container's `tmp/`. Use it instead of screenshots (the
+  terminal has no screen-recording permission) and after any change to a view inside
+  `NavigationSplitView`.
 
 ## Project facts
 
