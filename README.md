@@ -152,9 +152,14 @@ reveal, judge, write the lesson, move on.
   button.
 - **Guess the move** — retired from the toolbar: hide-next plus candidates measures the
   same thing better. Earlier sessions still show in the Game tab.
-- **Up next** — the queue: unanalyzed games ranked by what is likely to teach you
-  something (analyses you started, losses, stronger opponents, games over in under 25
-  moves, your main time class, recent play), each with its reasons.
+- **Up next** — the queue: reviews due and second passes first, then unanalyzed games
+  ranked by what is likely to teach you something, judged without an engine: losses
+  and draws; decided on the board rather than on the clock (Termination tag); 25–60
+  moves; an opponent within reach; where your clock went (main-line moves that took a
+  minute or more, from the `[%clk]` tags); whether the material lead changed hands; the
+  openings you play most; recent play. Each row shows its reasons; hover for all of them.
+  The per-game signals are computed at import and stored (`longThinks`,
+  `materialSwings`, `termination`), the score when the queue is built.
 - **Red lights** — your rules, distilled from lessons: a card in the Journal to add,
   edit and remove them, a "Before you play" card on the welcome screen, and the
   matching ones inside each game's Think tab.

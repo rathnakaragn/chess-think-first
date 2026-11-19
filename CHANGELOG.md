@@ -2,6 +2,10 @@
 
 ## 0.2.0 — 2026-11-19
 
+Up next ranks by game quality without an engine: how the game ended, length, opponent
+in range, long thinks from the clocks, material swings, your main openings, recency.
+Signals stored per game (schema v9, backfilled). Downloads on the Profile tab.
+
 Display name: Think First (App Store: Chess Think First). Bundle id unchanged.
 
 Notes editor: no spell check, real italic, markers hidden off the current line, grows

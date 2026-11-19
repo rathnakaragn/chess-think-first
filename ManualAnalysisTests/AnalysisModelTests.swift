@@ -242,9 +242,8 @@ final class AnalysisModelTests: XCTestCase {
         XCTAssertEqual(q.count, 2)
         XCTAssertEqual(q[0].game.outcome, .loss, "the loss ranks first")
         XCTAssertTrue(q[0].reasons.contains("loss"))
-        XCTAssertTrue(q[0].reasons.contains("stronger opponent"))
-        XCTAssertTrue(q[0].reasons.contains("under 25 moves"))
-        XCTAssertTrue(q[0].reasons.contains("15|10"), "the slower rapid control earns a point")
+        XCTAssertTrue(q[0].reasons.contains("much stronger opponent"))
+        XCTAssertTrue(q[0].reasons.contains("over in 4 moves"))
         let o = store.byOpening()
         XCTAssertEqual(o.count, 1)
         XCTAssertEqual(o[0].family, "Ruy Lopez")
@@ -587,5 +586,43 @@ final class AnalysisModelTests: XCTestCase {
         XCTAssertEqual(m.decisionIndex, 1)
         // No flags, no verdicts: a review still has something to ask when transitions exist.
         XCTAssertTrue(m.reviewTargets.isEmpty, "this short game has no transitions either")
+    }
+
+    func testQualitySignalsAndRanking() {
+        // A fight with long thinks (10|0): a minute on 3. Bb5 and 4. Ba4; material swings via captures.
+        let fight = """
+        [White "me"]
+        [Black "them"]
+        [Result "0-1"]
+        [TimeControl "600"]
+        [Termination "them won by resignation"]
+        [Opening "Ruy Lopez: Morphy Defense"]
+
+        1. e4 {[%clk 0:09:58]} e5 {[%clk 0:09:57]} 2. Nf3 {[%clk 0:09:50]} Nc6 {[%clk 0:09:54]} 3. Bb5 {[%clk 0:08:40]} a6 {[%clk 0:09:50]} 4. Ba4 {[%clk 0:07:30]} Nf6 {[%clk 0:09:45]} 5. Bxc6 {[%clk 0:07:20]} dxc6 {[%clk 0:09:40]} 6. Nxe5 {[%clk 0:06:00]} Qd4 {[%clk 0:09:30]} 7. Nf3 {[%clk 0:05:50]} Qxe4+ {[%clk 0:09:20]} 8. Kf1 {[%clk 0:05:40]} Qxc2 {[%clk 0:09:10]} 0-1
+        """
+        let g = GameImporter.parse(fight, source: "pgn", myNames: ["me"]).games[0]
+        let sig = GameQuality.signals(tree: g.tree, timeControl: "600", myColor: .white)
+        XCTAssertEqual(sig.longThinks, 3, "3. Bb5 (70 s), 4. Ba4 (70 s), 6. Nxe5 (90 s)")
+        XCTAssertEqual(sig.materialSwings, 1, "up a pawn after Nxe5, level after Qxe4, down after Qxc2")
+        XCTAssertEqual(GameQuality.ending(termination: "them won by resignation", result: "0-1"), .decisive)
+        XCTAssertEqual(GameQuality.ending(termination: "me won on time", result: "1-0"), .clock)
+        XCTAssertEqual(GameQuality.ending(termination: "Time forfeit", result: "0-1"), .clock)
+        XCTAssertEqual(GameQuality.ending(termination: "Normal", result: "1-0"), .decisive)
+        XCTAssertEqual(GameQuality.ending(termination: nil, result: "1/2-1/2"), .draw)
+        // Stored and ranked.
+        let store = makeStore()
+        let timeout = fight.replacingOccurrences(of: "them won by resignation", with: "them won on time")
+            .replacingOccurrences(of: "8. Kf1 {[%clk 0:05:40]} Qxc2 {[%clk 0:09:10]}", with: "8. Kf1 {[%clk 0:00:05]} Qxc2 {[%clk 0:09:10]}")
+            .replacingOccurrences(of: "[Opening \"Ruy Lopez: Morphy Defense\"]", with: "[Opening \"Ruy Lopez: Berlin\"]\n[Link \"https://example.org/t\"]")
+        store.addNow(GameImporter.parse(fight + "\n\n" + timeout, source: "pgn", myNames: ["me"]).games)
+        XCTAssertEqual(store.summaries.first { $0.termination?.contains("resignation") == true }?.longThinks, 3)
+        let q = store.queue()
+        XCTAssertEqual(q.count, 2)
+        XCTAssertTrue(q[0].reasons.contains("decided on the board"))
+        XCTAssertTrue(q[0].reasons.contains("3 long thinks"))
+        XCTAssertTrue(q[0].reasons.contains("material swung 1×"))
+        XCTAssertTrue(q[0].reasons.contains("your opening"))
+        XCTAssertTrue(q[1].reasons.contains("ended on the clock"))
+        XCTAssertGreaterThan(q[0].score, q[1].score)
     }
 }

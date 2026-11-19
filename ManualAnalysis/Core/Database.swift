@@ -31,6 +31,9 @@ struct GameSummary: Identifiable, Equatable, Hashable, Sendable {
     var lastReviewedAt: Date?
     var openQuestions: Int
     var analysisSeconds: Int
+    var termination: String?
+    var longThinks: Int
+    var materialSwings: Int
 
     var reviewDue: Date? { status == .done ? reviewDueDate(analyzedAt: analyzedAt, lastReviewedAt: lastReviewedAt, reviewCount: reviewCount) : nil }
     var isReviewDue: Bool { reviewDue.map { $0 <= Date() } ?? false }
@@ -105,6 +108,9 @@ struct GameRecord: Codable, FetchableRecord, PersistableRecord {
     var openQuestions: Int
     var analysisSeconds: Int
     var afterCheck: String
+    var termination: String?
+    var longThinks: Int
+    var materialSwings: Int
 
     init(_ g: StoredGame) throws {
         id = g.id.uuidString
@@ -141,6 +147,10 @@ struct GameRecord: Codable, FetchableRecord, PersistableRecord {
         openQuestions = g.openQuestions
         analysisSeconds = g.analysisSeconds
         afterCheck = g.afterCheck
+        termination = g.headers.termination
+        let q = GameQuality.signals(tree: g.tree, timeControl: g.headers.timeControl, myColor: g.myColor)
+        longThinks = q.longThinks
+        materialSwings = q.materialSwings
     }
 
     func game() throws -> StoredGame {
@@ -170,6 +180,7 @@ struct GameRecord: Codable, FetchableRecord, PersistableRecord {
         "id", "white", "black", "myColor", "result", "date", "importedAt", "site", "link", "opening",
         "timeControl", "whiteElo", "blackElo", "source", "status", "lesson", "plyCount", "criticalCount",
         "analyzedAt", "reviewCount", "lastReviewedAt", "openQuestions", "analysisSeconds",
+        "termination", "longThinks", "materialSwings",
     ]
 
     static func summary(from row: Row) -> GameSummary {
@@ -183,7 +194,8 @@ struct GameRecord: Codable, FetchableRecord, PersistableRecord {
             status: AnalysisStatus(rawValue: row["status"]) ?? .new,
             lesson: row["lesson"], plyCount: row["plyCount"], criticalCount: row["criticalCount"],
             analyzedAt: row["analyzedAt"], reviewCount: row["reviewCount"], lastReviewedAt: row["lastReviewedAt"],
-            openQuestions: row["openQuestions"], analysisSeconds: row["analysisSeconds"])
+            openQuestions: row["openQuestions"], analysisSeconds: row["analysisSeconds"],
+            termination: row["termination"], longThinks: row["longThinks"], materialSwings: row["materialSwings"])
     }
 }
 
@@ -377,6 +389,22 @@ enum Database {
         }
         m.registerMigration("v8-revisit-date") { db in
             try db.alter(table: "annotation") { t in t.add(column: "revisitAt", .datetime) }
+        }
+        m.registerMigration("v9-quality") { db in
+            try db.alter(table: "game") { t in
+                t.add(column: "termination", .text)
+                t.add(column: "longThinks", .integer).notNull().defaults(to: 0)
+                t.add(column: "materialSwings", .integer).notNull().defaults(to: 0)
+            }
+            // Backfill from the stored trees, once.
+            for row in try Row.fetchAll(db, sql: "SELECT id, tree, headers, timeControl, myColor FROM game") {
+                guard let tree = try? JSONDecoder.store.decode(GameTree.self, from: row["tree"] as Data),
+                      let fields = try? JSONDecoder.store.decode([String: String].self, from: row["headers"] as Data) else { continue }
+                let color = PieceColor(rawValue: row["myColor"]) ?? .white
+                let q = GameQuality.signals(tree: tree, timeControl: row["timeControl"], myColor: color)
+                try db.execute(sql: "UPDATE game SET termination = ?, longThinks = ?, materialSwings = ? WHERE id = ?",
+                               arguments: [fields["Termination"], q.longThinks, q.materialSwings, row["id"] as String])
+            }
         }
         return m
     }

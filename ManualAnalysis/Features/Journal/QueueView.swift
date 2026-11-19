@@ -38,8 +38,10 @@ struct QueueView: View {
                                 }
                                 Spacer()
                                 HStack(spacing: 4) {
-                                    ForEach(e.reasons, id: \.self) { r in Chip(text: r, color: chipColor(r)) }
+                                    ForEach(e.reasons.prefix(4), id: \.self) { r in Chip(text: r, color: chipColor(r)) }
+                                    if e.reasons.count > 4 { Text("+\(e.reasons.count - 4)").font(.caption2).foregroundStyle(.tertiary) }
                                 }
+                                .help(e.reasons.joined(separator: " · "))
                                 Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
                             }
                             .padding(.vertical, 8)
@@ -60,15 +62,14 @@ struct QueueView: View {
     }
 
     private var explainer: String {
-        "Spaced reviews first (3, 10 and 30 days after an analysis, re-guessing its critical moments blind), then games ranked by what is most likely to teach you something: analyses you started, losses, stronger opponents, games over in under 25 moves, the slower control, and recent play."
+        "Spaced reviews first, then second passes, then games ranked by what is likely to teach you something, judged without an engine: decided on the board rather than on the clock, 25–60 moves, an opponent within reach, where you spent time thinking, where material swung, in the openings you play most, played recently. Losses first. Hover a row for every reason."
     }
 
     private func chipColor(_ reason: String) -> Color {
-        switch reason {
-        case "loss", "review due": return Theme.error
-        case "in progress": return Theme.accent
-        case "stronger opponent", "under 25 moves": return Theme.critical
-        default: return .secondary
-        }
+        if reason == "loss" || reason == "review due" { return Theme.error }
+        if reason == "in progress" || reason.hasPrefix("second pass") { return Theme.accent }
+        if reason.contains("long think") || reason.contains("material swung") || reason == "your opening" || reason == "decided on the board" { return Theme.praise }
+        if reason.contains("clock") || reason == "abandoned" || reason.hasPrefix("over in") || reason == "weaker opponent" || reason == "no long thinks" { return Theme.critical }
+        return .secondary
     }
 }

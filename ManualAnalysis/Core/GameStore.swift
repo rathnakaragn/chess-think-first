@@ -496,43 +496,36 @@ final class GameStore {
         summaries.filter(\.isReviewDue).sorted { ($0.reviewDue ?? .distantPast) < ($1.reviewDue ?? .distantPast) }
     }
 
-    /// Unanalyzed games ranked: in progress first, then losses, stronger opponents,
-    /// short games (something went wrong fast), the slower control, and recent play.
+    /// The opening families you play most (top three), for the ranking.
+    var mainOpenings: Set<String> {
+        var counts: [String: Int] = [:]
+        for g in summaries where g.opening != nil { counts[openingFamily(g.opening), default: 0] += 1 }
+        return Set(counts.sorted { $0.value > $1.value }.prefix(3).map(\.key))
+    }
+
+    /// Unanalyzed games ranked by what is likely to teach you something (see
+    /// `GameQuality.score`), with reviews due and second passes on top.
     func queue(limit: Int = 25) -> [QueueEntry] {
-        let cutoff = Calendar.current.date(byAdding: .day, value: -30, to: Date()) ?? Date()
         let revisits = gamesWithRevisits()
+        let openings = mainOpenings
         return summaries.compactMap { g -> QueueEntry? in
             if g.isReviewDue {
-                return QueueEntry(game: g, score: 10, reasons: ["review due", "review \(g.reviewCount + 1) of \(reviewIntervalsDays.count)"])
+                return QueueEntry(game: g, score: 100, reasons: ["review due", "review \(g.reviewCount + 1) of \(reviewIntervalsDays.count)"])
             }
             guard g.status != .done else { return nil }
-            var score = 0
-            var reasons: [String] = []
-            if g.status == .inProgress { score += 3; reasons.append("in progress") }
+            var scored = GameQuality.score(g, mainOpenings: openings)
+            if g.status == .inProgress { scored.score += 3; scored.reasons.insert("in progress", at: 0) }
             if let marked = revisits[g.id] {
-                score += 2
+                scored.score += 2
                 if let at = marked {
                     let days = Calendar.current.dateComponents([.day], from: at, to: Date()).day ?? 0
-                    reasons.append(days == 0 ? "second pass: marked today" : days == 1 ? "second pass: marked yesterday" : "second pass: marked \(days) days ago")
-                    if days >= 1 { score += 1 }     // slept on it: the book's moment
+                    scored.reasons.insert(days == 0 ? "second pass: marked today" : days == 1 ? "second pass: marked yesterday" : "second pass: marked \(days) days ago", at: 0)
+                    if days >= 1 { scored.score += 1 }     // slept on it: the book's moment
                 } else {
-                    reasons.append("second pass waiting")
+                    scored.reasons.insert("second pass waiting", at: 0)
                 }
             }
-            switch g.outcome {
-            case .loss: score += 3; reasons.append("loss")
-            case .draw: score += 1; reasons.append("draw")
-            default: break
-            }
-            if let o = g.opponentElo, let m = g.myColor == .white ? g.whiteElo : g.blackElo, o >= m + 50 {
-                score += 1; reasons.append("stronger opponent")
-            }
-            if g.plyCount < 50 { score += 1; reasons.append("under 25 moves") }
-            if let tc = g.timeControl, let base = Int(tc.split(separator: "+").first ?? ""), base >= 900 {
-                score += 1; reasons.append(formatTimeControl(tc) ?? "slow")
-            }
-            if g.sortDate >= cutoff { score += 1; reasons.append("recent") }
-            return QueueEntry(game: g, score: score, reasons: reasons)
+            return QueueEntry(game: g, score: scored.score, reasons: scored.reasons)
         }
         .sorted { $0.score != $1.score ? $0.score > $1.score : $0.game.sortDate > $1.game.sortDate }
         .prefix(limit).map { $0 }
