@@ -13,6 +13,17 @@ struct JournalView: View {
     @State private var candidates = GameStore.CandidateStats()
     @State private var months: [GameStore.MonthStat] = []
     @State private var openings: [GameStore.OpeningStat] = []
+    @State private var linesColor: PieceColor = .white
+    @State private var linesRoot: GameStore.LineNode?
+    @State private var linesMinGames = 5
+    @State private var linesTick = 0      // forces the outline to rebuild after a prune
+
+    private func reloadLines(color: PieceColor) {
+        let root = store.lines(as: color)
+        root.prune(minGames: linesMinGames)
+        linesRoot = root
+        linesTick += 1
+    }
     @State private var newRedLight = ""
 
     var body: some View {
@@ -40,6 +51,7 @@ struct JournalView: View {
                 questionsCard
                 monthsCard
                 openingsCard
+                linesCard
 
                 tagsCard
                 verdictsCard
@@ -57,6 +69,7 @@ struct JournalView: View {
             candidates = store.candidateStats()
             months = store.monthly()
             openings = store.byOpening()
+            reloadLines(color: linesColor)
         }
     }
 
@@ -216,6 +229,56 @@ struct JournalView: View {
                 }
                 Text("Score counts a draw as half. Mistakes are your own ? and ?? verdicts on your moves; the reason is the tag you gave most often in that opening.")
                     .font(.caption).foregroundStyle(.tertiary)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card()
+    }
+
+    /// Your repertoire as a tree: every branch with its games and your score.
+    private var linesCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Label("Lines", systemImage: "arrow.triangle.branch").font(.headline)
+                Spacer()
+                Picker("", selection: $linesColor) {
+                    Text("As White").tag(PieceColor.white)
+                    Text("As Black").tag(PieceColor.black)
+                }
+                .pickerStyle(.segmented).labelsHidden().frame(width: 200)
+                .onChange(of: linesColor) { _, c in reloadLines(color: c) }
+                Stepper("at least \(linesMinGames) games", value: $linesMinGames, in: 1...50, step: linesMinGames >= 10 ? 5 : 1)
+                    .font(.caption)
+                    .onChange(of: linesMinGames) { _, _ in linesRoot?.prune(minGames: linesMinGames); linesTick += 1 }
+            }
+            Text("The first moves of your games, as a tree. Each branch: games, then your score (a draw counts half). Open a branch to see what came next. Score counts the whole game, so a line that scores badly is where to look.")
+                .font(.caption).foregroundStyle(.secondary)
+            if let root = linesRoot, let top = root.visibleChildren {
+                HStack(spacing: 10) {
+                    Text("Move").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                    Spacer()
+                    Text("Games").font(.caption.weight(.semibold)).foregroundStyle(.secondary).frame(width: 56, alignment: .trailing)
+                    Text("Score").font(.caption.weight(.semibold)).foregroundStyle(.secondary).frame(width: 48, alignment: .trailing)
+                    Text("W / D / L").font(.caption.weight(.semibold)).foregroundStyle(.secondary).frame(width: 90, alignment: .trailing)
+                }
+                OutlineGroup(top, id: \.id, children: \.visibleChildren) { node in
+                    HStack(spacing: 10) {
+                        Text(node.label).font(.callout.monospacedDigit().weight(node.ply <= 2 ? .semibold : .regular))
+                        Spacer()
+                        Text(node.games.formatted()).font(.callout.monospacedDigit()).frame(width: 56, alignment: .trailing)
+                        Text("\(node.scorePct)%").font(.callout.monospacedDigit().weight(.medium))
+                            .foregroundStyle(node.scorePct >= 55 ? Theme.praise : node.scorePct < 45 ? Theme.error : Color.primary)
+                            .frame(width: 48, alignment: .trailing)
+                        Text("\(node.wins) / \(node.draws) / \(node.losses)").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                            .frame(width: 90, alignment: .trailing)
+                    }
+                    .padding(.vertical, 1)
+                }
+                Text("Root: \(root.games.formatted()) games as \(linesColor == .white ? "White" : "Black"), \(root.scorePct)%.")
+                    .font(.caption).foregroundStyle(.tertiary)
+                    .id(linesTick)
+            } else {
+                Text("No lines with that many games yet.").font(.callout).foregroundStyle(.secondary)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

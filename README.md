@@ -164,7 +164,9 @@ reveal, judge, write the lesson, move on.
   edit and remove them, a "Before you play" card on the welcome screen, and the
   matching ones inside each game's Think tab.
 - **Journal** — across the games in focus: counts, candidate hit rate, mistakes with
-  an improvement found, time on the timer, open questions (each opening its game), a month-by-month table and chart (games, analyzed, critical, your mistakes,
+  an improvement found, time on the timer, open questions (each opening its game),
+  a **Lines** card (the first moves of your games as a tree, per color, with games and
+  score on every branch, expandable, with a minimum-games threshold), a month-by-month table and chart (games, analyzed, critical, your mistakes,
   guess and candidate rates, most common reason), an opening-by-opening table (score,
   analyzed, your mistakes, most common reason), your verdict tallies, a bar per
   mistake reason, and every lesson in one list, each opening its game.

@@ -111,7 +111,7 @@ edit → just ci (green) → git commit (feat:/fix:) → git push → [milestone
   ManualAnalysis/library.sqlite`. Schema and migrations in `Core/Database.swift`
   (`DatabaseMigrator`; add a new `registerMigration` for every schema change, never edit
   an existing one — six so far: `v1`, `v2-candidates`, `v3-reviews`, `v4-timeclass`,
-  `v5-questions-improvements`, `v6-redlights-aftercheck`, `v7-revisit`, `v8-revisit-date`, `v9-quality`).
+  `v5-questions-improvements`, `v6-redlights-aftercheck`, `v7-revisit`, `v8-revisit-date`, `v9-quality`, `v10-lines`).
 - `Core/GameQuality.swift` is the engine-free "is this game worth analyzing" ranking
   for Up next: signals (`longThinks`, `materialSwings`, `termination`) computed once at
   import and stored on the game row; the score computed per queue build. Anything that

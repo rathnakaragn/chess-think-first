@@ -2,6 +2,7 @@
 
 ## 0.2.0 — 2026-11-19
 
+Lines card in the Journal: your repertoire as a tree with score per branch (schema v10).
 Up next ranks by game quality without an engine: how the game ended, length, opponent
 in range, long thinks from the clocks, material swings, your main openings, recency.
 Signals stored per game (schema v9, backfilled). Downloads on the Profile tab.

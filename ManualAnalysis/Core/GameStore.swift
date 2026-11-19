@@ -427,6 +427,58 @@ final class GameStore {
         return byFamily.values.sorted { $0.games != $1.games ? $0.games > $1.games : $0.family < $1.family }.prefix(limit).map { $0 }
     }
 
+    // MARK: Lines — your repertoire as a tree, with games and score per branch
+
+    final class LineNode: Identifiable {
+        let id = UUID()
+        let san: String
+        let ply: Int                 // 1-based
+        var games = 0, wins = 0, draws = 0, losses = 0
+        var children: [LineNode] = []
+        /// Set by `prune`: the children above the threshold, biggest first; nil for a leaf.
+        var visibleChildren: [LineNode]?
+        init(san: String, ply: Int) { self.san = san; self.ply = ply }
+
+        var label: String { ply % 2 == 1 ? "\(ply / 2 + 1). \(san)" : "\(ply / 2). … \(san)" }
+        var scorePct: Int { games > 0 ? Int((Double(wins) + 0.5 * Double(draws)) / Double(games) * 100) : 0 }
+        /// Children worth showing: at least `minGames`, biggest first; nil when none (a leaf for OutlineGroup).
+        func shown(minGames: Int) -> [LineNode]? {
+            let c = children.filter { $0.games >= minGames }.sorted { $0.games > $1.games }
+            return c.isEmpty ? nil : c
+        }
+
+        /// Fills `visibleChildren` down the tree for OutlineGroup, which takes a key path.
+        func prune(minGames: Int) {
+            visibleChildren = shown(minGames: minGames)
+            visibleChildren?.forEach { $0.prune(minGames: minGames) }
+        }
+    }
+
+    /// The prefix tree of the main lines of your games as `color`, up to 12 plies.
+    func lines(as color: PieceColor) -> LineNode {
+        let root = LineNode(san: "", ply: 0)
+        let rows = (try? dbQueue.read { db in
+            try Row.fetchAll(db, sql: "SELECT openingLine, result FROM game WHERE myColor = ? AND openingLine != ''", arguments: [color.rawValue])
+        }) ?? []
+        for r in rows {
+            let sans = (r["openingLine"] as String).split(separator: " ").map(String.init)
+            let result: String = r["result"]
+            let (w, d, l): (Int, Int, Int) = result == "1/2-1/2" ? (0, 1, 0)
+                : ((result == "1-0") == (color == .white) && result != "*") ? (1, 0, 0)
+                : (result == "*" ? (0, 0, 0) : (0, 0, 1))
+            var node = root
+            node.games += 1; node.wins += w; node.draws += d; node.losses += l
+            for (i, san) in sans.enumerated() {
+                let child: LineNode
+                if let c = node.children.first(where: { $0.san == san }) { child = c }
+                else { child = LineNode(san: san, ply: i + 1); node.children.append(child) }
+                child.games += 1; child.wins += w; child.draws += d; child.losses += l
+                node = child
+            }
+        }
+        return root
+    }
+
     // MARK: Red lights
 
     private(set) var redLights: [RedLight] = []

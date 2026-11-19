@@ -111,6 +111,7 @@ struct GameRecord: Codable, FetchableRecord, PersistableRecord {
     var termination: String?
     var longThinks: Int
     var materialSwings: Int
+    var openingLine: String        // the first 12 plies as SAN, space-separated (the Lines card)
 
     init(_ g: StoredGame) throws {
         id = g.id.uuidString
@@ -151,7 +152,10 @@ struct GameRecord: Codable, FetchableRecord, PersistableRecord {
         let q = GameQuality.signals(tree: g.tree, timeControl: g.headers.timeControl, myColor: g.myColor)
         longThinks = q.longThinks
         materialSwings = q.materialSwings
+        openingLine = g.tree.mainLineSAN.prefix(GameRecord.lineDepth).joined(separator: " ")
     }
+
+    static let lineDepth = 12
 
     func game() throws -> StoredGame {
         var g = StoredGame(
@@ -404,6 +408,14 @@ enum Database {
                 let q = GameQuality.signals(tree: tree, timeControl: row["timeControl"], myColor: color)
                 try db.execute(sql: "UPDATE game SET termination = ?, longThinks = ?, materialSwings = ? WHERE id = ?",
                                arguments: [fields["Termination"], q.longThinks, q.materialSwings, row["id"] as String])
+            }
+        }
+        m.registerMigration("v10-lines") { db in
+            try db.alter(table: "game") { t in t.add(column: "openingLine", .text).notNull().defaults(to: "") }
+            for row in try Row.fetchAll(db, sql: "SELECT id, tree FROM game") {
+                guard let tree = try? JSONDecoder.store.decode(GameTree.self, from: row["tree"] as Data) else { continue }
+                try db.execute(sql: "UPDATE game SET openingLine = ? WHERE id = ?",
+                               arguments: [tree.mainLineSAN.prefix(GameRecord.lineDepth).joined(separator: " "), row["id"] as String])
             }
         }
         return m

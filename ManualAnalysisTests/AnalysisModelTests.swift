@@ -634,4 +634,36 @@ final class AnalysisModelTests: XCTestCase {
         XCTAssertTrue(q[1].reasons.contains("ended on the clock"))
         XCTAssertGreaterThan(q[0].score, q[1].score)
     }
+
+    func testLinesTree() {
+        let store = makeStore()
+        let base = "[White \"me\"]\n[Black \"them\"]\n[TimeControl \"600\"]\n"
+        let g1 = base + "[Result \"1-0\"]\n[Link \"https://x/1\"]\n\n1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6 4. Qxf7# 1-0"
+        let g2 = base + "[Result \"0-1\"]\n[Link \"https://x/2\"]\n\n1. e4 e5 2. Qh5 Nf6 3. Qxe5+ Be7 0-1"
+        let g3 = base + "[Result \"1/2-1/2\"]\n[Link \"https://x/3\"]\n\n1. e4 e5 2. Qh5 Nc6 3. Bc4 g6 1/2-1/2"
+        let g4 = base.replacingOccurrences(of: "[White \"me\"]\n[Black \"them\"]", with: "[White \"them\"]\n[Black \"me\"]") + "[Result \"0-1\"]\n[Link \"https://x/4\"]\n\n1. e4 d5 2. exd5 Nf6 0-1"
+        store.addNow(GameImporter.parse([g1, g2, g3, g4].joined(separator: "\n\n"), source: "pgn", myNames: ["me"]).games)
+        XCTAssertEqual(store.count, 4)
+        let white = store.lines(as: .white)
+        XCTAssertEqual(white.games, 3)
+        XCTAssertEqual(white.scorePct, 50, "1 win, 1 draw, 1 loss")
+        let e4 = white.shown(minGames: 1)!.first!
+        XCTAssertEqual(e4.label, "1. e4")
+        let qh5 = e4.children[0].children[0]
+        XCTAssertEqual(qh5.label, "2. Qh5")
+        XCTAssertEqual(qh5.games, 3)
+        let replies = qh5.shown(minGames: 1)!
+        XCTAssertEqual(replies.map(\.san), ["Nc6", "Nf6"], "biggest branch first")
+        XCTAssertEqual(replies[0].label, "2. … Nc6")
+        XCTAssertEqual(replies[0].games, 2)
+        XCTAssertEqual(replies[0].scorePct, 75)
+        XCTAssertEqual(replies[1].scorePct, 0)
+        XCTAssertNil(qh5.shown(minGames: 3), "nothing below the threshold")
+        white.prune(minGames: 2)
+        XCTAssertEqual(white.visibleChildren?.first?.children.first?.visibleChildren?.first?.visibleChildren?.map(\.san), ["Nc6"], "pruned tree keeps only branches with 2+ games")
+        let black = store.lines(as: .black)
+        XCTAssertEqual(black.games, 1)
+        XCTAssertEqual(black.scorePct, 100)
+        XCTAssertEqual(black.shown(minGames: 1)!.first!.children.first!.label, "1. … d5")
+    }
 }
