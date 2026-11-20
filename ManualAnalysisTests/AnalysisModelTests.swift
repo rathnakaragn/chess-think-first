@@ -710,4 +710,27 @@ final class AnalysisModelTests: XCTestCase {
         XCTAssertTrue(store.backups().first!.lastPathComponent.hasSuffix(".sqlite"))
         try? FileManager.default.removeItem(at: dir)
     }
+
+    func testWatchDataWorstLinesAndBoundedCounts() {
+        let store = makeStore()
+        var pgns: [String] = []
+        // 12 Scandinavian games as Black: 10 lost after 3. d4, 2 won after 3. Nc3.
+        for i in 0..<10 { pgns.append("[White \"them\"]\n[Black \"me\"]\n[Result \"1-0\"]\n[TimeControl \"600\"]\n[Date \"2026.11.1\(i)\"]\n[Termination \"them won on time\"]\n[Link \"https://x/d4-\(i)\"]\n\n1. e4 d5 2. exd5 Nf6 3. d4 Nxd5 1-0") }
+        for i in 0..<2 { pgns.append("[White \"them\"]\n[Black \"me\"]\n[Result \"0-1\"]\n[TimeControl \"600\"]\n[Date \"2026.11.1\(i)\"]\n[Link \"https://x/nc3-\(i)\"]\n\n1. e4 d5 2. exd5 Nf6 3. Nc3 Nxd5 0-1") }
+        store.addNow(GameImporter.parse(pgns.joined(separator: "\n\n"), source: "pgn", myNames: ["me"]).games)
+        XCTAssertEqual(store.count, 12)
+        let worst = store.worstLines(minGames: 10, limit: 1)
+        XCTAssertEqual(worst.count, 1)
+        XCTAssertEqual(worst[0].moves, "1.e4 d5 2.exd5 Nf6 3.d4", "the branch, not its prefixes, and not the 2-game sibling")
+        XCTAssertEqual(worst[0].games, 10)
+        XCTAssertEqual(worst[0].scorePct, 0)
+        XCTAssertEqual(store.clockLosses(from: Date(timeIntervalSince1970: 0)), 10)
+        // Date-bounded reasons and candidate stats.
+        let m = AnalysisModel(game: store.load(store.summaries[0].id)!, store: store, hideFuture: false)
+        m.toEnd(); m.verdict = .mistake; m.toggleTag(.timePressure)
+        store.flush()
+        XCTAssertEqual(store.tagCounts(from: Date(timeIntervalSince1970: 0)).first?.1, 1)
+        XCTAssertTrue(store.tagCounts(from: Date().addingTimeInterval(86400)).isEmpty, "nothing in the future")
+        XCTAssertEqual(store.candidateStats(from: Date(timeIntervalSince1970: 0)).scored, 0)
+    }
 }

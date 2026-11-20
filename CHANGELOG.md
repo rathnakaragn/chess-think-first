@@ -2,6 +2,8 @@
 
 ## 0.2.0 — 2026-11-19
 
+Journal opens with "Watch for today": red lights, top reason with trend, candidate
+rate with trend, weakest line, clock losses, next game.
 Automation: refresh on launch once a day, daily library backups (seven kept), the
 timer pauses after ten idle minutes; the "your opening" bonus is per color.
 Lines card in the Journal: your repertoire as a tree with score per branch (schema v10).

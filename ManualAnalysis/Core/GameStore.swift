@@ -334,9 +334,13 @@ final class GameStore {
         }) ?? Stats()
     }
 
-    func tagCounts() -> [(MistakeTag, Int)] {
+    /// Reasons you gave on your moves; `from`/`to` bound the game date.
+    func tagCounts(from: Date? = nil, to: Date? = nil) -> [(MistakeTag, Int)] {
         flush()
-        let f = "1", args: StatementArguments = []
+        var f = "1"
+        var args: StatementArguments = []
+        if let from { f += " AND COALESCE(g.date, g.importedAt) >= ?"; args += [from] }
+        if let to { f += " AND COALESCE(g.date, g.importedAt) < ?"; args += [to] }
         let tagStrings = (try? dbQueue.read { db in
             try String.fetchAll(db, sql: "SELECT a.tags FROM annotation a JOIN game g ON g.id = a.gameId WHERE \(f) AND a.tags != ''", arguments: args)
         }) ?? []
@@ -367,9 +371,12 @@ final class GameStore {
     /// move you actually played was among them.
     struct CandidateStats: Equatable { var scored = 0, hits = 0 }
 
-    func candidateStats() -> CandidateStats {
+    func candidateStats(from: Date? = nil, to: Date? = nil) -> CandidateStats {
         flush()
-        let f = "1", args: StatementArguments = []
+        var f = "1"
+        var args: StatementArguments = []
+        if let from { f += " AND COALESCE(g.date, g.importedAt) >= ?"; args += [from] }
+        if let to { f += " AND COALESCE(g.date, g.importedAt) < ?"; args += [to] }
         return (try? dbQueue.read { db -> CandidateStats in
             var c = CandidateStats()
             c.scored = try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM annotation a JOIN game g ON g.id = a.gameId WHERE \(f) AND a.mainLine AND a.candidateHit IS NOT NULL", arguments: args) ?? 0
@@ -510,6 +517,44 @@ final class GameStore {
             }
         }
         return root
+    }
+
+    /// Branches of your repertoire that score worst, among those with enough games.
+    struct WeakLine: Identifiable, Equatable {
+        var color: PieceColor
+        var moves: String        // "1.e4 d5 2.exd5 Nf6 3.d4"
+        var games: Int
+        var scorePct: Int
+        var id: String { "\(color.rawValue) \(moves)" }
+    }
+
+    func worstLines(minGames: Int = 10, maxPlies: Int = 6, limit: Int = 3) -> [WeakLine] {
+        var out: [WeakLine] = []
+        for color in [PieceColor.white, .black] {
+            let root = lines(as: color)
+            var stack: [(LineNode, [String])] = root.children.map { ($0, []) }
+            while let (node, prefix) = stack.popLast() {
+                guard node.games >= minGames else { continue }
+                let path = prefix + [node.san]
+                // Only report a branch that is worse than its parent line, so nested lines don't repeat.
+                let moves = path.enumerated().map { i, san in (i % 2 == 0 ? "\(i / 2 + 1)." : "") + san }.joined(separator: " ")
+                out.append(WeakLine(color: color, moves: moves, games: node.games, scorePct: node.scorePct))
+                if path.count < maxPlies { stack.append(contentsOf: node.children.map { ($0, path) }) }
+            }
+        }
+        // Worst first; drop lines that are prefixes of a reported worse line.
+        let sorted = out.sorted { $0.scorePct != $1.scorePct ? $0.scorePct < $1.scorePct : $0.games > $1.games }
+        var kept: [WeakLine] = []
+        for l in sorted where !kept.contains(where: { $0.color == l.color && ($0.moves.hasPrefix(l.moves) || l.moves.hasPrefix($0.moves)) }) {
+            kept.append(l)
+            if kept.count == limit { break }
+        }
+        return kept
+    }
+
+    /// Games lost on the clock since `from`.
+    func clockLosses(from: Date) -> Int {
+        summaries.filter { $0.outcome == .loss && $0.sortDate >= from && GameQuality.ending(termination: $0.termination, result: $0.result) == .clock }.count
     }
 
     // MARK: Red lights

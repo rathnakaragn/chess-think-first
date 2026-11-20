@@ -168,7 +168,10 @@ reveal, judge, write the lesson, move on.
 - **Red lights** — your rules, distilled from lessons: a card in the Journal to add,
   edit and remove them, a "Before you play" card on the welcome screen, and the
   matching ones inside each game's Think tab.
-- **Journal** — across the games in focus: counts, candidate hit rate, mistakes with
+- **Journal** — opens with **Watch for today**, the two-minute read: your red lights,
+  the reason you give most this month against last month, your candidate hit rate and
+  its trend, the weakest line in your repertoire (with a jump to Lines), games lost on
+  the clock in 30 days, and the next game to analyze. Below it, across the games in focus: counts, candidate hit rate, mistakes with
   an improvement found, time on the timer, open questions (each opening its game),
   a **Lines** card (the first moves of your games as a tree, per color, with games and
   score on every branch, expandable, with a minimum-games threshold), a month-by-month table and chart (games, analyzed, critical, your mistakes,

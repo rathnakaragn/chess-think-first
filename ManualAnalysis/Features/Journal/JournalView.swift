@@ -17,6 +17,63 @@ struct JournalView: View {
     @State private var linesRoot: GameStore.LineNode?
     @State private var linesMinGames = 5
     @State private var linesTick = 0      // forces the outline to rebuild after a prune
+    @State private var watch: [WatchLine] = []
+
+    struct WatchLine: Identifiable {
+        let id = UUID()
+        let symbol: String
+        let text: String
+        let color: Color
+        var action: (() -> Void)? = nil
+        var actionLabel: String? = nil
+    }
+
+    /// The two-minute read: what to watch for today, from your own data.
+    private func buildWatch() -> [WatchLine] {
+        var out: [WatchLine] = []
+        let now = Date()
+        let month = Calendar.current.date(byAdding: .day, value: -30, to: now)!
+        let before = Calendar.current.date(byAdding: .day, value: -60, to: now)!
+        // Red lights first: the rules you already made.
+        if !store.redLights.isEmpty {
+            out.append(WatchLine(symbol: "octagon.fill", text: store.redLights.prefix(2).map(\.text).joined(separator: " · ") + (store.redLights.count > 2 ? " · +\(store.redLights.count - 2) more" : ""), color: Theme.error))
+        }
+        // Reasons: this month against the month before.
+        let recent = store.tagCounts(from: month)
+        if let top = recent.first {
+            let prev = store.tagCounts(from: before, to: month).first { $0.0 == top.0 }?.1 ?? 0
+            let total = recent.reduce(0) { $0 + $1.1 }
+            let trend = prev == 0 ? "" : top.1 > prev ? ", up from \(prev)" : top.1 < prev ? ", down from \(prev)" : ", same as last month"
+            out.append(WatchLine(symbol: "chart.bar.fill", text: "\(top.0.label): \(top.1) of your \(total) reasons in 30 days\(trend).", color: Theme.critical))
+        }
+        // Candidates: are they getting better?
+        let cNow = store.candidateStats(from: month), cBefore = store.candidateStats(from: before, to: month)
+        if cNow.scored >= 3 {
+            let pct = Int(Double(cNow.hits) / Double(cNow.scored) * 100)
+            var text = "Candidates included the game move \(pct)% of the time (\(cNow.hits) of \(cNow.scored))"
+            if cBefore.scored >= 3 { text += ", \(Int(Double(cBefore.hits) / Double(cBefore.scored) * 100))% the month before" }
+            out.append(WatchLine(symbol: "square.stack.3d.up", text: text + ".", color: Theme.praise))
+        }
+        // The line that bleeds.
+        if let w = store.worstLines(limit: 1).first {
+            out.append(WatchLine(symbol: "arrow.triangle.branch", text: "Weakest line as \(w.color == .white ? "White" : "Black"): \(w.moves) — \(w.scorePct)% over \(w.games) games.", color: Theme.error,
+                                 action: { linesColor = w.color; reloadLines(color: w.color) }, actionLabel: "Open in Lines"))
+        }
+        // The clock.
+        let clock = store.clockLosses(from: month)
+        if clock > 0 {
+            out.append(WatchLine(symbol: "hourglass", text: "\(clock) game\(clock == 1 ? "" : "s") lost on the clock in 30 days.", color: Theme.critical))
+        }
+        // Next.
+        if let next = store.queue(limit: 1).first {
+            out.append(WatchLine(symbol: "arrow.right.circle", text: "Next: vs \(next.game.opponent) — " + next.reasons.prefix(3).joined(separator: ", ") + ".", color: Theme.accent,
+                                 action: { open(next.game.id) }, actionLabel: "Open"))
+        }
+        if stats.done == 0 {
+            out.insert(WatchLine(symbol: "lightbulb", text: "Nothing analyzed yet. The reasons, candidate rate and lessons here fill in from your first finished games; the lines and clock come from the games themselves.", color: .secondary), at: 0)
+        }
+        return out
+    }
 
     private func reloadLines(color: PieceColor) {
         let root = store.lines(as: color)
@@ -29,6 +86,7 @@ struct JournalView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.sectionSpacing) {
+                watchCard
                 HStack(alignment: .top, spacing: 12) {
                     stat("Games", stats.games.formatted(), "in the library")
                     stat("Analyzed", stats.done.formatted(), "\(stats.inProgress.formatted()) in progress")
@@ -70,6 +128,7 @@ struct JournalView: View {
             months = store.monthly()
             openings = store.byOpening()
             reloadLines(color: linesColor)
+            watch = buildWatch()
         }
     }
 
@@ -78,6 +137,28 @@ struct JournalView: View {
             Text(title).font(.caption).foregroundStyle(.secondary)
             Text(value).font(.title.weight(.semibold).monospacedDigit())
             Text(sub).font(.caption2).foregroundStyle(.tertiary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card()
+    }
+
+    private var watchCard: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Label("Watch for today", systemImage: "eye").font(.headline)
+                Spacer()
+                Text("two minutes before you play or analyze").font(.caption).foregroundStyle(.tertiary)
+            }
+            ForEach(watch) { line in
+                HStack(alignment: .top, spacing: 8) {
+                    Image(systemName: line.symbol).foregroundStyle(line.color).frame(width: 18).padding(.top, 2)
+                    Text(line.text).font(.callout)
+                    Spacer()
+                    if let a = line.action, let label = line.actionLabel {
+                        Button(label, action: a).controlSize(.small)
+                    }
+                }
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .card()
