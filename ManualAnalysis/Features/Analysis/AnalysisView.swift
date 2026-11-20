@@ -69,6 +69,13 @@ struct AnalysisView: View {
         .toolbar { toolbar }
         .onAppear { focused = true; model.undoManager = undoManager }
         .onDisappear { model.stopTimer() }
+        .task(id: model.game.id) {
+            // The idle check: every 30 s while the screen is open.
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(30))
+                model.pauseIfIdle()
+            }
+        }
         .onChange(of: undoManager == nil) { _, _ in model.undoManager = undoManager }
         .sheet(isPresented: Binding(get: { model.review?.finished == true }, set: { if !$0 { model.dismissReview() } })) {
             reviewSummary

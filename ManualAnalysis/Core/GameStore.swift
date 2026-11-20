@@ -34,6 +34,39 @@ final class GameStore {
         purgeNonRapid()
         reloadSummaries()
         reloadRedLights()
+        if databaseURL == nil { Task { await self.backupIfNeeded() } }
+    }
+
+    // MARK: Backups — one copy a day, the last seven kept
+
+    var backupsDirectory: URL { dbURL.deletingLastPathComponent().appendingPathComponent("backups", isDirectory: true) }
+
+    /// The backups on disk, newest first.
+    func backups() -> [URL] {
+        let files = (try? FileManager.default.contentsOfDirectory(at: backupsDirectory, includingPropertiesForKeys: nil)) ?? []
+        return files.filter { $0.pathExtension == "sqlite" }.sorted { $0.lastPathComponent > $1.lastPathComponent }
+    }
+
+    /// Copies the library with SQLite's backup API (consistent even mid-write) unless
+    /// today's copy exists; prunes to the newest seven.
+    @discardableResult
+    func backupIfNeeded(now: Date = Date(), keep: Int = 7) async -> URL? {
+        let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"
+        let name = "library-\(f.string(from: now)).sqlite"
+        let dir = backupsDirectory
+        let target = dir.appendingPathComponent(name)
+        if FileManager.default.fileExists(atPath: target.path) { return nil }
+        do {
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            let copy = try DatabaseQueue(path: target.path)
+            try dbQueue.backup(to: copy)
+            Log.store.info("backup written: \(name, privacy: .public)")
+        } catch {
+            Log.store.error("backup failed: \(error.localizedDescription, privacy: .public)")
+            return nil
+        }
+        for old in backups().dropFirst(keep) { try? FileManager.default.removeItem(at: old) }
+        return target
     }
 
     /// The app is rapid-only: games whose TimeControl says otherwise are removed.
@@ -548,10 +581,11 @@ final class GameStore {
         summaries.filter(\.isReviewDue).sorted { ($0.reviewDue ?? .distantPast) < ($1.reviewDue ?? .distantPast) }
     }
 
-    /// The opening families you play most (top three), for the ranking.
-    var mainOpenings: Set<String> {
+    /// The opening families you play most as `color` (top three), for the ranking.
+    /// Per color, because as White one family (King's Pawn) holds most games.
+    func mainOpenings(as color: PieceColor) -> Set<String> {
         var counts: [String: Int] = [:]
-        for g in summaries where g.opening != nil { counts[openingFamily(g.opening), default: 0] += 1 }
+        for g in summaries where g.opening != nil && g.myColor == color { counts[openingFamily(g.opening), default: 0] += 1 }
         return Set(counts.sorted { $0.value > $1.value }.prefix(3).map(\.key))
     }
 
@@ -559,13 +593,13 @@ final class GameStore {
     /// `GameQuality.score`), with reviews due and second passes on top.
     func queue(limit: Int = 25) -> [QueueEntry] {
         let revisits = gamesWithRevisits()
-        let openings = mainOpenings
+        let openings: [PieceColor: Set<String>] = [.white: mainOpenings(as: .white), .black: mainOpenings(as: .black)]
         return summaries.compactMap { g -> QueueEntry? in
             if g.isReviewDue {
                 return QueueEntry(game: g, score: 100, reasons: ["review due", "review \(g.reviewCount + 1) of \(reviewIntervalsDays.count)"])
             }
             guard g.status != .done else { return nil }
-            var scored = GameQuality.score(g, mainOpenings: openings)
+            var scored = GameQuality.score(g, mainOpenings: openings[g.myColor] ?? [])
             if g.status == .inProgress { scored.score += 3; scored.reasons.insert("in progress", at: 0) }
             if let marked = revisits[g.id] {
                 scored.score += 2

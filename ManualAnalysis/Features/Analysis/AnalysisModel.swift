@@ -81,6 +81,8 @@ final class AnalysisModel {
     @ObservationIgnored var ready = false
     /// You paused the timer: edits do not restart it until you press play again.
     @ObservationIgnored var timerPausedByUser = false
+    /// The last edit or board move, for the idle pause.
+    @ObservationIgnored var lastActivity = Date()
     /// Bumped to move keyboard focus into the current note (Return on the board).
     var noteFocusToken = 0
     func focusNote() { noteFocusToken += 1 }
@@ -128,6 +130,7 @@ final class AnalysisModel {
 
     func save() {
         // Any real edit means analysis is happening: the timer runs without being asked.
+        lastActivity = Date()
         if ready, !timerRunning, !timerPausedByUser, game.status != .done { timerStartedAt = Date() }
         treeVersion += 1
         store.update(game)
@@ -269,6 +272,7 @@ final class AnalysisModel {
     func go(to id: UUID) {
         guard tree[id] != nil else { return }
         stopAutoplay()
+        lastActivity = Date()
         current = id
         feedback = nil
         enteringCandidates = false
@@ -279,11 +283,11 @@ final class AnalysisModel {
 
     func forward() {
         if reviewRunning, review?.revealed == true { reviewNext(); return }
-        if let next = node.children.first { current = next }
+        if let next = node.children.first { current = next; if !autoplay { lastActivity = Date() } }
     }
 
     func back() {
-        if let p = node.parent { current = p }
+        if let p = node.parent { current = p; lastActivity = Date() }
     }
 
     func toStart() { current = tree.root.id }

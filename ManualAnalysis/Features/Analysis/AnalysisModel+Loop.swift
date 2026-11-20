@@ -167,6 +167,22 @@ extension AnalysisModel {
     /// Call when the game closes so a running stretch is not lost.
     func stopTimer() { if timerRunning { toggleTimer() } }
 
+    /// Minutes without an edit or a board move after which the timer pauses itself.
+    static let idleMinutes = 10
+
+    /// Pauses the timer after `idleMinutes` without activity, counting only up to the
+    /// last activity; the next edit restarts it. Returns true when it paused.
+    @discardableResult
+    func pauseIfIdle(now: Date = Date()) -> Bool {
+        guard let start = timerStartedAt, now.timeIntervalSince(lastActivity) >= Double(Self.idleMinutes * 60) else { return false }
+        game.analysisSeconds += max(0, Int(lastActivity.timeIntervalSince(start)))
+        timerStartedAt = nil
+        timerPausedByUser = false
+        feedback = "Timer paused after \(Self.idleMinutes) minutes without an edit; it resumes with your next one."
+        store.update(game)
+        return true
+    }
+
     /// Every step ticked, or the status set by hand.
     var allStepsDone: Bool { game.checklist.count == ChecklistStep.allCases.count }
 

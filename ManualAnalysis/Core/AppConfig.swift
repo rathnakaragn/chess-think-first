@@ -55,6 +55,19 @@ enum AppConfig {
         let t = UserDefaults.standard.string(forKey: gameTemplateKey) ?? ""
         return t.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? defaultGameTemplate : t
     }
+    /// Check every site for new games when the app opens, at most once a day.
+    static let autoRefreshKey = "autoRefreshDaily"
+    static let lastAutoRefreshKey = "lastAutoRefresh"
+    static var autoRefresh: Bool {
+        UserDefaults.standard.object(forKey: autoRefreshKey) == nil ? true : UserDefaults.standard.bool(forKey: autoRefreshKey)
+    }
+
+    /// True when a launch refresh is due: never done, or last done before today.
+    static func autoRefreshDue(last: Date?, now: Date = Date()) -> Bool {
+        guard let last else { return true }
+        return !Calendar.current.isDate(last, inSameDayAs: now)
+    }
+
     /// Hide the moves that come next whenever a game opens (honest analysis by default).
     static let hideFutureKey = "hideFutureByDefault"
     /// Show the material readout under the board (off by default: below the level this app is for).

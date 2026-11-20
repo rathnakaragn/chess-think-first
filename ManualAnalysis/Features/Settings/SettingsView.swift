@@ -129,9 +129,18 @@ private struct AnalysisSettings: View {
     @AppStorage(AppConfig.hideFutureKey) private var hideFuture = true
     @AppStorage(AppConfig.showMaterialKey) private var showMaterial = false
     @AppStorage(AppConfig.budgetMinutesKey) private var budgetMinutes = 45
+    @AppStorage(AppConfig.autoRefreshKey) private var autoRefresh = true
 
     var body: some View {
         Form {
+            Section {
+                Toggle("Check for new games when the app opens (once a day)", isOn: $autoRefresh)
+            } header: {
+                Text("Games")
+            } footer: {
+                Text("Asks each site set in Profile only for games newer than the library holds. ⌘R does it any time.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
             Section("Board") {
                 Toggle("Hide the next moves when a game opens", isOn: $hideFuture)
                 Toggle("Show material count under the board", isOn: $showMaterial)
@@ -145,6 +154,7 @@ private struct AnalysisSettings: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section {
+                LabeledContent("Timer") { Text("starts on your first edit; pauses after \(AnalysisModel.idleMinutes) minutes without one") }
                 LabeledContent("Spaced review") { Text("3, 10 and 30 days after a game is marked analyzed") }
                 LabeledContent("Red lights") { Text("general ones everywhere; an opening's when a game in it opens") }
             } header: {
@@ -206,6 +216,16 @@ private struct AboutSettings: View {
                             NSWorkspace.shared.activateFileViewerSelecting([store.dbURL])
                         }
                         .controlSize(.small)
+                    }
+                }
+                LabeledContent("Backups") {
+                    let b = store.backups()
+                    HStack {
+                        Text(b.isEmpty ? "none yet" : "\(b.count) daily cop\(b.count == 1 ? "y" : "ies"), latest \(b.first?.lastPathComponent.replacingOccurrences(of: "library-", with: "").replacingOccurrences(of: ".sqlite", with: "") ?? "")")
+                        Button("Show in Finder") {
+                            NSWorkspace.shared.activateFileViewerSelecting([b.first ?? store.backupsDirectory])
+                        }
+                        .controlSize(.small).disabled(b.isEmpty)
                     }
                 }
             }

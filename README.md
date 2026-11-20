@@ -42,6 +42,11 @@ reveal, judge, write the lesson, move on.
   by the listing's control name, and every PGN import by its TimeControl tag (a PGN
   with no tag is let in). Anything else is counted and left out; a game of another
   class found in the library at launch is removed.
+- **Daily refresh on launch** (Settings → Analysis, on by default): once a day when the
+  app opens, every site you set up is asked for new games. **Daily backup**: a copy of
+  the library is written to `backups/` beside it on each first launch of the day, the
+  newest seven kept (About shows them). **Idle timer**: the analysis timer pauses after
+  ten minutes without an edit or a board move and resumes with the next one.
 - **Refresh** (↻ in the sidebar toolbar, ⌘R, the welcome page, the + menu) — asks
   every site you set up for games newer than the library holds: chess.com month by
   month until a month brings nothing new (an unchanged month answers 304 to its ETag

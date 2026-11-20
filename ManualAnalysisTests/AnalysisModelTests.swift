@@ -666,4 +666,48 @@ final class AnalysisModelTests: XCTestCase {
         XCTAssertEqual(black.scorePct, 100)
         XCTAssertEqual(black.shown(minGames: 1)!.first!.children.first!.label, "1. … d5")
     }
+
+    func testIdlePauseAutoRefreshDueAndPerColorOpenings() async {
+        let (m, _) = makeModel()
+        m.comment = "x"                                   // starts the timer
+        XCTAssertTrue(m.timerRunning)
+        XCTAssertFalse(m.pauseIfIdle(now: Date().addingTimeInterval(5 * 60)), "five minutes is not idle")
+        XCTAssertTrue(m.pauseIfIdle(now: Date().addingTimeInterval(11 * 60)))
+        XCTAssertFalse(m.timerRunning)
+        XCTAssertLessThan(m.analysisSeconds, 5, "only the active stretch counted, not the idle ten minutes")
+        m.comment = "xy"
+        XCTAssertTrue(m.timerRunning, "the next edit restarts it")
+        // Launch refresh: due when never done or last done on another day.
+        XCTAssertTrue(AppConfig.autoRefreshDue(last: nil))
+        XCTAssertFalse(AppConfig.autoRefreshDue(last: Date()))
+        XCTAssertTrue(AppConfig.autoRefreshDue(last: Date().addingTimeInterval(-36 * 3600)))
+        // Main openings are per color.
+        let store = makeStore()
+        var pgns: [String] = []
+        for i in 0..<4 { pgns.append("[White \"me\"]\n[Black \"them\"]\n[Result \"1-0\"]\n[TimeControl \"600\"]\n[Opening \"King's Pawn Game\"]\n[Link \"https://x/w\(i)\"]\n\n1. e4 e5 2. Nf3 Nc6 1-0") }
+        pgns.append("[White \"them\"]\n[Black \"me\"]\n[Result \"0-1\"]\n[TimeControl \"600\"]\n[Opening \"Scandinavian Defense\"]\n[Link \"https://x/b\"]\n\n1. e4 d5 2. exd5 Nf6 0-1")
+        store.addNow(GameImporter.parse(pgns.joined(separator: "\n\n"), source: "pgn", myNames: ["me"]).games)
+        XCTAssertEqual(store.mainOpenings(as: .white), ["King's Pawn"])
+        XCTAssertEqual(store.mainOpenings(as: .black), ["Scandinavian"])
+        let black = store.queue().first { $0.game.myColor == .black }
+        XCTAssertTrue(black?.reasons.contains("your opening") ?? false, "the Black bonus comes from the Black repertoire")
+    }
+
+    func testBackupWritesOneCopyADayAndPrunes() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("ma-backup-\(UUID().uuidString)", isDirectory: true)
+        let store = GameStore(databaseURL: dir.appendingPathComponent("library.sqlite"))
+        store.addNow(GameImporter.parse(pgn, source: "pgn", myNames: ["me"]).games)
+        let first = await store.backupIfNeeded()
+        XCTAssertNotNil(first)
+        let second = await store.backupIfNeeded()
+        XCTAssertNil(second, "one copy a day")
+        // A copy is a readable library with the same games.
+        let copy = GameStore(databaseURL: first!)
+        XCTAssertEqual(copy.count, 1)
+        // Older copies beyond the newest seven are pruned.
+        for d in 1...9 { _ = await store.backupIfNeeded(now: Date().addingTimeInterval(-Double(d) * 86400), keep: 7) }
+        XCTAssertEqual(store.backups().count, 7)
+        XCTAssertTrue(store.backups().first!.lastPathComponent.hasSuffix(".sqlite"))
+        try? FileManager.default.removeItem(at: dir)
+    }
 }
