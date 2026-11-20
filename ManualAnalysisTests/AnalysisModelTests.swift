@@ -576,6 +576,7 @@ final class AnalysisModelTests: XCTestCase {
             m.go(to: t.id)
             XCTAssertEqual(m.node.san, "Nh5", "the position before my sacrifice")
             XCTAssertEqual(m.transitionHere, .commitment)
+            XCTAssertEqual(m.materialLine(from: t.id), "even → Bxf7+ +1 → Rxf7 −2 → Nxe5 −1 → Nxg3 −4")
             m.think = ThinkNote(assessment: .whiteSlightly)
             XCTAssertEqual(m.transitionsAssessed, 1)
         }
@@ -786,5 +787,24 @@ final class AnalysisModelTests: XCTestCase {
         store.delete(first.id)
         let n = try? store.dbQueue.read { db in try Int.fetchOne(db, sql: "SELECT count(*) FROM position WHERE gameId = ?", arguments: [first.id.uuidString]) }
         XCTAssertEqual(n, 0, "position rows go with the game")
+    }
+
+    func testTradeInProgressIsNotACommitment() {
+        let store = makeStore()
+        // 11. Nxe5 dxe5 12. Qxg4: two plies after Nxe5 White is a knight for a pawn down, then takes the bishop back.
+        let pgn = """
+        [White "me"]
+        [Black "them"]
+        [Result "*"]
+        [TimeControl "600"]
+
+        1. e4 e5 2. Nf3 Nc6 3. Bc4 Nf6 4. d3 Bc5 5. O-O d6 6. c3 O-O 7. Bg5 h6 8. Bh4 g5 9. Bg3 Bg4 10. Nbd2 Nh5 11. Nxe5 dxe5 12. Qxg4 Qf6 13. Qxh5 Rfe8 14. Nf3 *
+        """
+        store.addNow(GameImporter.parse(pgn, source: "pgn", myNames: ["me"]).games)
+        let m = AnalysisModel(game: store.load(store.summaries[0].id)!, store: store, hideFuture: false)
+        XCTAssertEqual(m.tree.mainLineSAN.count, 27, "the whole game parsed")
+        XCTAssertFalse(m.transitions.map(\.kind).contains(.commitment), "a recapture on the third ply is a trade, not a commitment")
+        let before = m.tree.mainLine[19]                                    // after 10... Nh5
+        XCTAssertEqual(m.materialBalances(from: before, plies: 4), [0, 1, -2, 1, 1])
     }
 }

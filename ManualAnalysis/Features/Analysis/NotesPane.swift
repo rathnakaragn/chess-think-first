@@ -135,6 +135,11 @@ private struct ThinkForm: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(t.label).font(.subheadline.weight(.semibold))
                     Text(t.question).font(.caption).foregroundStyle(.secondary)
+                    if t == .commitment {
+                        Text("Material for you: " + model.materialLine(from: model.current))
+                            .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                            .help("Mine minus theirs in pawn units, before the move and after each of the next four plies")
+                    }
                 }
             }
             .padding(10)

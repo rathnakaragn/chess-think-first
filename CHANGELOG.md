@@ -2,6 +2,8 @@
 
 ## 0.2.0 — 2026-11-19
 
+Commitment prompts need the material deficit to last four plies, and show the
+material line, so a trade in progress no longer reads as a sacrifice.
 Position search: the move list shows your other games that reached this position
 (any move order, first 12 moves) and what you played from it (schema v11).
 Help window (⌘?) with a ? beside each panel, from docs/METHOD.md.

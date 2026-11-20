@@ -106,17 +106,16 @@ extension AnalysisModel {
         if let myMove = mine.first(where: { (tree[$0]?.ply ?? 0) >= 19 }), let before = tree[myMove]?.parent {
             out.append((before, .opening))
         }
-        // Commitments: a move of mine after which, two plies later, I have two points less.
+        // Commitments: a move of mine after which I am two points down, and still down
+        // four plies on. Two plies alone catch every ordinary exchange (take, retake,
+        // retake); the deficit has to persist past the recapture to count.
         var commitments = 0
         for id in mine {
-            guard let n = tree[id], n.ply >= 10, let p = n.parent, let before = tree[p] else { continue }
-            let after2 = tree[n.children.first ?? id]
-            let mineBefore = before.position.material(for: myColor)
-            let mineAfter = (after2 ?? n).position.material(for: myColor)
-            let theirsBefore = before.position.material(for: myColor.other)
-            let theirsAfter = (after2 ?? n).position.material(for: myColor.other)
-            let net = (mineAfter - mineBefore) - (theirsAfter - theirsBefore)
-            if net <= -2, commitments < 3 { out.append((p, .commitment)); commitments += 1 }
+            guard let n = tree[id], n.ply >= 10, let p = n.parent else { continue }
+            let line = materialBalances(from: p, plies: 4)
+            guard line.count >= 3 else { continue }           // my move and the reply, at least
+            let before = line[0], after2 = line[2], after4 = line[min(4, line.count - 1)]
+            if after2 - before <= -2, after4 - before <= -2, commitments < 3 { out.append((p, .commitment)); commitments += 1 }
         }
         // Endgame: both queens gone.
         if let id = main.first(where: { tree[$0].map { $0.position.pieceLetters(for: .white).contains("Q") == false && $0.position.pieceLetters(for: .black).contains("Q") == false } ?? false }),
@@ -124,6 +123,35 @@ extension AnalysisModel {
             out.append((id, .endgame))
         }
         return out
+    }
+
+    /// Material from my side (mine minus theirs, pawn units) at `id` and after each of the
+    /// next `plies` main-line moves; shorter when the game ends first.
+    func materialBalances(from id: UUID, plies: Int) -> [Int] {
+        guard let start = tree[id] else { return [] }
+        func balance(_ n: GameNode) -> Int { n.position.material(for: myColor) - n.position.material(for: myColor.other) }
+        var out = [balance(start)]
+        var cur = id
+        for _ in 0..<plies {
+            guard let c = tree[cur]?.children.first, let n = tree[c] else { break }
+            out.append(balance(n)); cur = c
+        }
+        return out
+    }
+
+    /// The material line shown with a commitment prompt: "even → Bxf7+ +1 → Rxf7 −2 → …",
+    /// so a real sacrifice and a trade in progress can be told apart at a glance.
+    func materialLine(from id: UUID, plies: Int = 4) -> String {
+        let balances = materialBalances(from: id, plies: plies)
+        guard !balances.isEmpty else { return "" }
+        func fmt(_ b: Int) -> String { b == 0 ? "even" : b > 0 ? "+\(b)" : "−\(-b)" }
+        var parts = [fmt(balances[0])]
+        var cur = id
+        for b in balances.dropFirst() {
+            guard let c = tree[cur]?.children.first, let n = tree[c] else { break }
+            parts.append("\(n.san) \(fmt(b))"); cur = c
+        }
+        return parts.joined(separator: " → ")
     }
 
     var transitionHere: Transition? { transitions.first { $0.id == current }?.kind }
