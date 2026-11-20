@@ -12,6 +12,12 @@ Think First follows *How to Analyze Your Games — A ChessDojo Guide* by Jesse K
 
 Done finishes a step and says what is missing; it never blocks you. Mark analyzed finishes the game: it leaves Up next, joins the Journal and schedules the reviews.
 
+## Tree, branches and lines
+
+A position has several legal moves, each leads to a new position with its own moves, and drawing that out gives a shape that splits again and again: a **tree**. The root is the position you start from. A **branch** is one choice at a position and everything that follows it: after 1. e4, the replies 1… e5, 1… c5 and 1… d5 are three branches. A **line** is one path down the tree, a specific sequence of moves. The **main line** is the path that matters most; in a game, what was played. The alternatives you write beside it are **variations**. A **leaf** is where a line stops.
+
+The same idea appears three times in the app. The move list is the tree of one game: the played moves plus your variations. The Lines card in the Journal stacks all your games onto one tree, so each branch carries a count and a score instead of one result. And calculation itself is a small tree in your head: candidates are the branches at the root, and most mistakes come from a tree with only one branch.
+
 ## Candidates
 
 The moves you seriously consider before choosing one. Two or three is normal; one is the problem. Most mistakes at club level are not miscalculation but a move never considered. You type candidates before each of your moves is revealed; afterwards the Journal counts how often the move you played was among them. A low rate means you play faster than you think. A high rate with bad results means the trouble is in choosing between candidates, not finding them.

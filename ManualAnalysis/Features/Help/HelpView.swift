@@ -3,6 +3,7 @@ import SwiftUI
 /// The help topics a ? button can open. Each is a `## ` heading in docs/METHOD.md.
 enum HelpTopic: String, CaseIterable {
     case steps = "The three steps"
+    case tree = "Tree, branches and lines"
     case candidates = "Candidates"
     case critical = "Critical moments"
     case think = "Think note and plan"
