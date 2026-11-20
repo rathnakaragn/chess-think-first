@@ -166,6 +166,7 @@ final class AnalysisModel {
     /// The store changed this game elsewhere (sidebar status / side menu): take it.
     func refresh(from updated: StoredGame) {
         game = updated
+        sightingCache = [:]
         treeVersion += 1
         if tree[current] == nil { current = tree.root.id }
     }

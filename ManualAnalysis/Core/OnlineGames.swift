@@ -26,7 +26,7 @@ enum OnlineGames {
 
     typealias Progress = @MainActor (String) -> Void
 
-    private static let userAgent = "ThinkFirst/1.0 (ManualAnalysis; +https://api.cybersecify.in; personal game review)"
+    private static let userAgent = "ThinkFirst/1.0 (ManualAnalysis; personal game review of the user's own games)"
     private static let maxAttempts = 5
     private static let retryAfterCap: TimeInterval = 120
     private static let lichessRateLimitWait: TimeInterval = 60
@@ -41,7 +41,7 @@ enum OnlineGames {
 
     // MARK: HTTP with the backend's retry policy
 
-    private enum Outcome { case ok(Data), notFound, unchanged }
+    private enum Outcome { case ok(Data, etag: String?), notFound, unchanged }
 
     /// ETags of chess.com monthly archives seen on refresh: an unchanged month answers 304.
     private static let etagsKey = "chesscomETags"
@@ -65,8 +65,7 @@ enum OnlineGames {
                 guard let http = response as? HTTPURLResponse else { throw FetchError(message: "No response from \(site.rawValue).") }
                 switch http.statusCode {
                 case 200..<300:
-                    if let tag = http.value(forHTTPHeaderField: "ETag"), site == .chesscom { etags[url.absoluteString] = tag }
-                    return .ok(data)
+                    return .ok(data, etag: http.value(forHTTPHeaderField: "ETag"))
                 case 304:
                     return .unchanged
                 case 404:
@@ -146,13 +145,13 @@ enum OnlineGames {
         case .chesscom:
             let outcome = try await get(URL(string: "https://api.chess.com/pub/player/\(identifier.lowercased())/games/archives")!,
                                         accept: "application/json", site: .chesscom)
-            guard case .ok(let data) = outcome else { throw FetchError(message: "chess.com has no player “\(identifier)”.") }
+            guard case .ok(let data, _) = outcome else { throw FetchError(message: "chess.com has no player “\(identifier)”.") }
             let months = try decode(Archives.self, from: data, site: .chesscom).archives
             let span = months.isEmpty ? "no games" : "games in \(months.count) month\(months.count == 1 ? "" : "s"), latest \(months.last.map { String($0.suffix(7)).replacingOccurrences(of: "/", with: "-") } ?? "")"
             return "chess.com: \(identifier) exists, \(span)."
         case .lichess:
             let outcome = try await get(URL(string: "https://lichess.org/api/user/\(identifier)")!, accept: "application/json", site: .lichess)
-            guard case .ok(let data) = outcome else {
+            guard case .ok(let data, _) = outcome else {
                 throw FetchError(message: "lichess shows no user “\(identifier)” (a new account is hidden until its email is confirmed).")
             }
             struct User: Decodable { struct Perf: Decodable { let games: Int?; let rating: Int? }; let username: String?; let perfs: [String: Perf]? }
@@ -185,7 +184,7 @@ enum OnlineGames {
     private static func chesscom(_ user: String, max: Int?, knownLinks: Set<String>, stopAtKnown: Bool,
                                  progress: @escaping Progress) async throws -> String {
         let lower = user.lowercased()
-        guard case .ok(let data) = try await get(URL(string: "https://api.chess.com/pub/player/\(lower)/games/archives")!,
+        guard case .ok(let data, _) = try await get(URL(string: "https://api.chess.com/pub/player/\(lower)/games/archives")!,
                                                  accept: "application/json", site: .chesscom, progress: progress) else {
             throw FetchError(message: "chess.com has no player \"\(user)\".")
         }
@@ -199,10 +198,14 @@ enum OnlineGames {
             let outcome = try await get(url, accept: "application/json", site: .chesscom,
                                         etag: stopAtKnown ? etags[url.absoluteString] : nil, progress: progress)
             if case .unchanged = outcome { break }           // 304: the month is as we last saw it
-            guard case .ok(let data) = outcome else { continue }
+            guard case .ok(let data, let tag) = outcome else { continue }
             let month = try decode(ChesscomMonth.self, from: data, site: .chesscom)
             let fresh = chesscomPGNs(month, knownLinks: knownLinks)
             pgns.append(contentsOf: fresh)
+            let truncated = max.map { pgns.count > $0 } ?? false
+            // Remember the month's ETag only when every game in it was taken: a 304 next
+            // time then really means "nothing new", never "the games the cap dropped".
+            if stopAtKnown, !truncated, let tag { etags[url.absoluteString] = tag }
             if stopAtKnown, fresh.isEmpty, !month.games.isEmpty { break }
             if let max, pgns.count >= max { break }
         }
@@ -237,7 +240,7 @@ enum OnlineGames {
         comps.queryItems = items
         await progress(max == nil ? "lichess — downloading your whole history (about 20 games a second)…" : "lichess — downloading…")
         let lichessOutcome = try await get(comps.url!, accept: "application/x-chess-pgn", site: .lichess, progress: progress)
-        guard case .ok(let data) = lichessOutcome else {
+        guard case .ok(let data, _) = lichessOutcome else {
             throw FetchError(message: "lichess shows no user \"\(user)\" (a new account is hidden until its email is confirmed).")
         }
         return String(decoding: data, as: UTF8.self)
@@ -300,7 +303,7 @@ enum OnlineGames {
         guard !cleaned.isEmpty, cleaned.allSatisfy({ $0.isLetter || $0.isNumber || "_.-".contains($0) }) else {
             throw FetchError(message: "worldchess.com: enter your username (the @name in your profile URL) or numeric player id.")
         }
-        guard case .ok(let data) = try await get(URL(string: "\(worldchessAPI)/gaming/players/\(cleaned)")!, accept: "*/*", site: .worldchess, progress: progress) else {
+        guard case .ok(let data, _) = try await get(URL(string: "\(worldchessAPI)/gaming/players/\(cleaned)")!, accept: "*/*", site: .worldchess, progress: progress) else {
             throw FetchError(message: "worldchess.com has no player “\(cleaned)”.")
         }
         let profile = try decode(WorldchessProfile.self, from: data, site: .worldchess)
@@ -326,7 +329,7 @@ enum OnlineGames {
             } catch let e as FetchError where e.message.contains("HTTP 403") {
                 throw FetchError(message: worldchessHiddenMessage)
             }
-            guard case .ok(let data) = outcome else {
+            guard case .ok(let data, _) = outcome else {
                 throw FetchError(message: "worldchess.com has no player with id \(playerId).")
             }
             let page = try decode(WorldchessPage.self, from: data, site: .worldchess)
@@ -341,7 +344,7 @@ enum OnlineGames {
                 await progress("worldchess.com — game \(seen.formatted())\(page.count.map { " of \($0.formatted())" } ?? ""), \(pgns.count.formatted()) fetched, \(skipped.formatted()) already here…")
                 let pgnURL = URL(string: "\(worldchessAPI)/online/gaming/\(uid)/pgn/")!
                 // worldchess answers 406 to a PGN-specific Accept; it wants */* (as the backend sends).
-                if let pgnOutcome = try? await get(pgnURL, accept: "*/*", site: .worldchess, progress: progress), case .ok(let pgnData) = pgnOutcome {
+                if let pgnOutcome = try? await get(pgnURL, accept: "*/*", site: .worldchess, progress: progress), case .ok(let pgnData, _) = pgnOutcome {
                     let raw = String(decoding: pgnData, as: UTF8.self)
                     if raw.contains("[Event ") || raw.contains("1.") {
                         pgns.append(worldchessPGN(entry: entry, pgn: raw, me: playerId))

@@ -6,6 +6,7 @@ struct MainView: View {
     @State private var library = LibraryModel()
     @State private var selection: SidebarItem?
     @State private var model: AnalysisModel?
+    @State private var showLoadError = false
     @AppStorage(AppConfig.hideFutureKey) private var hideFutureByDefault = true
     @AppStorage(AppConfig.chesscomUserKey) private var chesscomUser = ""
     @AppStorage(AppConfig.lichessUserKey) private var lichessUser = ""
@@ -66,9 +67,14 @@ struct MainView: View {
                 model.refresh(from: g)
             }
         }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
-            store.flush()
+        .onChange(of: store.notice, initial: true) { _, n in if let n { importer.message = n; store.notice = nil } }
+        .alert("The library could not be opened", isPresented: $showLoadError) {
+            Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([store.dbURL]) }
+            Button("Quit", role: .cancel) { NSApplication.shared.terminate(nil) }
+        } message: {
+            Text((store.loadError ?? "") + "\n\nNothing can be saved until this is fixed. Today's backup, if any, is in the backups folder next to the library.")
         }
+        .onAppear { showLoadError = store.loadError != nil }
         .onReceive(NotificationCenter.default.publisher(for: .openPGNFiles)) { note in
             if let urls = note.object as? [URL] { importer.importFiles(urls) }
         }

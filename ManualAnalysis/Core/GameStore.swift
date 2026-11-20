@@ -8,7 +8,12 @@ import Observation
 @MainActor @Observable
 final class GameStore {
     private(set) var summaries: [GameSummary] = []    // newest first
+    /// Set when the library could not be opened; the store then runs in memory and
+    /// refuses writes so nothing is "saved" into a database that will vanish on quit.
     private(set) var loadError: String?
+    var isReadOnly: Bool { loadError != nil }
+    /// One-line notices for the status bar (games purged at launch, saves that failed).
+    var notice: String?
     /// Bumps whenever a game changes through the store rather than the open model
     /// (sidebar menus, imports, deletions) so views re-query.
     private(set) var revision = 0
@@ -31,10 +36,18 @@ final class GameStore {
         }
         dbQueue = opened ?? ((try? Database.inMemory()) ?? (try! DatabaseQueue()))
         if databaseURL == nil { migrateLegacyJSON(next: url.deletingLastPathComponent()) }
-        purgeNonRapid()
         reloadSummaries()
         reloadRedLights()
-        if databaseURL == nil { Task { await self.backupIfNeeded() } }
+        if databaseURL == nil {
+            // The day's backup is written before anything is deleted, so a purge that
+            // turns out to be wrong (a changed time-class rule) can be undone from it.
+            Task {
+                await self.backupIfNeeded()
+                self.purgeNonRapid()
+            }
+        } else {
+            purgeNonRapid()
+        }
     }
 
     // MARK: Backups — one copy a day, the last seven kept
@@ -56,12 +69,23 @@ final class GameStore {
         let dir = backupsDirectory
         let target = dir.appendingPathComponent(name)
         if FileManager.default.fileExists(atPath: target.path) { return nil }
+        guard !isReadOnly else { return nil }
+        let source = dbQueue
+        let part = dir.appendingPathComponent(name + ".part")
         do {
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-            let copy = try DatabaseQueue(path: target.path)
-            try dbQueue.backup(to: copy)
+            // Off the main thread, into a .part file, renamed only once the copy is complete:
+            // a crash or a full disk cannot leave a half file that counts as today's backup.
+            try await Task.detached(priority: .utility) {
+                try? FileManager.default.removeItem(at: part)
+                let copy = try DatabaseQueue(path: part.path)
+                try source.backup(to: copy)
+                try copy.close()
+                try FileManager.default.moveItem(at: part, to: target)
+            }.value
             Log.store.info("backup written: \(name, privacy: .public)")
         } catch {
+            try? FileManager.default.removeItem(at: part)
             Log.store.error("backup failed: \(error.localizedDescription, privacy: .public)")
             return nil
         }
@@ -77,7 +101,11 @@ final class GameStore {
             try db.execute(sql: "DELETE FROM game WHERE timeClass IS NOT NULL AND timeClass != ?", arguments: [AppConfig.timeClass])
             return db.changesCount
         }) ?? 0
-        if n > 0 { reloadSummaries(); revision += 1 }
+        if n > 0 {
+            Log.store.notice("purged \(n) non-rapid game(s) at launch")
+            notice = "\(n.formatted()) non-rapid game\(n == 1 ? "" : "s") removed from the library (rapid only). Today's backup still has \(n == 1 ? "it" : "them")."
+            reloadSummaries(); revision += 1
+        }
         return n
     }
 
@@ -133,7 +161,7 @@ final class GameStore {
         let rows = (try? dbQueue.read { db in
             try Row.fetchAll(db, sql: "SELECT \(GameRecord.summaryColumns.joined(separator: ", ")) FROM game")
         }) ?? []
-        summaries = rows.map(GameRecord.summary(from:)).sorted {
+        summaries = rows.map(GameSummary.built(from:)).sorted {
             $0.sortDate != $1.sortDate ? $0.sortDate > $1.sortDate : $0.importedAt > $1.importedAt
         }
     }
@@ -144,6 +172,7 @@ final class GameStore {
     /// main thread. Returns how many were new.
     @discardableResult
     func add(_ newGames: [StoredGame]) async -> Int {
+        guard !isReadOnly else { return 0 }
         var seen = existingFingerprints()
         var fresh: [StoredGame] = []
         for g in newGames where !seen.contains(g.fingerprint) {
@@ -152,23 +181,34 @@ final class GameStore {
         }
         guard !fresh.isEmpty else { return 0 }
         let queue = dbQueue
-        var added = 0
+        var added = 0, failed = 0
         for chunk in stride(from: 0, to: fresh.count, by: 200).map({ Array(fresh[$0..<min($0 + 200, fresh.count)]) }) {
             if Task.isCancelled { break }
-            let n = (try? await queue.write { db -> Int in
-                var n = 0
+            // One transaction per chunk for speed, a savepoint per game so one bad
+            // game fails alone instead of taking its 199 neighbours with it.
+            let (n, f) = (try? await queue.write { db -> (Int, Int) in
+                var n = 0, f = 0
                 for g in chunk {
-                    try Database.save(g, in: db)
-                    n += 1
+                    do {
+                        try db.inSavepoint { try Database.save(g, in: db); return .commit }
+                        n += 1
+                    } catch {
+                        f += 1
+                        Log.store.error("could not save \(g.white, privacy: .public) vs \(g.black, privacy: .public): \(error.localizedDescription, privacy: .public)")
+                    }
                 }
-                return n
-            }) ?? 0
-            added += n
+                return (n, f)
+            }) ?? (0, chunk.count)
+            added += n; failed += f
         }
+        lastAddFailed = failed
         reloadSummaries()
         revision += 1
         return added
     }
+
+    /// Games the last `add` could not save, for the import report.
+    private(set) var lastAddFailed = 0
 
     /// Synchronous add for small batches and tests.
     @discardableResult
@@ -189,11 +229,13 @@ final class GameStore {
 
     /// The open game changed: remember it, refresh its summary, write soon.
     func update(_ game: StoredGame) {
+        guard !isReadOnly else { return }
         pending[game.id] = game
         if let i = summaries.firstIndex(where: { $0.id == game.id }) {
             var s = summaries[i]
             s.status = game.status
             s.lesson = game.lesson
+            if s.lesson != summaries[i].lesson { s.rebuildSearchText() }
             s.myColor = game.myColor
             s.criticalCount = game.criticalCount
             s.plyCount = game.plyCount
@@ -249,17 +291,12 @@ final class GameStore {
         saveTasks[id]?.cancel()
         saveTasks[id] = nil
         pending[id] = nil
-        try? dbQueue.write { db in _ = try GameRecord.deleteOne(db, key: id.uuidString) }
+        try? dbQueue.write { db in
+            _ = try GameRecord.deleteOne(db, key: id.uuidString)
+            // The FTS table has no foreign key: its rows go by hand.
+            try db.execute(sql: "DELETE FROM note WHERE gameId = ?", arguments: [id.uuidString])
+        }
         summaries.removeAll { $0.id == id }
-        revision += 1
-    }
-
-    func deleteAll() {
-        saveTasks.values.forEach { $0.cancel() }
-        saveTasks = [:]
-        pending = [:]
-        try? dbQueue.write { db in _ = try GameRecord.deleteAll(db) }
-        summaries = []
         revision += 1
     }
 
@@ -280,7 +317,12 @@ final class GameStore {
         guard let g = pending[id] else { return }
         let queue = dbQueue
         do {
-            try await queue.write { db in try Database.save(g, in: db) }
+            // Only an existing row is updated here: a game deleted while this save was
+            // queued must not come back. New games are inserted through `add`.
+            try await queue.write { db in
+                guard try GameRecord.exists(db, key: id.uuidString) else { return }
+                try Database.save(g, in: db)
+            }
             if pending[id] == g { pending[id] = nil }
         } catch {
             Log.store.error("save failed for \(id.uuidString, privacy: .public): \(error.localizedDescription, privacy: .public)")
@@ -315,21 +357,20 @@ final class GameStore {
 
     func stats() -> Stats {
         flush()
-        let f = "1", args: StatementArguments = []
         return (try? dbQueue.read { db -> Stats in
             var s = Stats()
-            s.games = try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM game g WHERE \(f)", arguments: args) ?? 0
-            s.done = try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM game g WHERE \(f) AND status = 'done'", arguments: args) ?? 0
-            s.inProgress = try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM game g WHERE \(f) AND status = 'inProgress'", arguments: args) ?? 0
-            s.critical = try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM annotation a JOIN game g ON g.id = a.gameId WHERE \(f) AND a.critical", arguments: args) ?? 0
-            s.guesses = try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM guess q JOIN game g ON g.id = q.gameId WHERE \(f)", arguments: args) ?? 0
-            s.matched = try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM guess q JOIN game g ON g.id = q.gameId WHERE \(f) AND q.matched", arguments: args) ?? 0
-            s.mistakes = try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM annotation a JOIN game g ON g.id = a.gameId WHERE \(f) AND a.myMove AND a.verdict IN (2, 4, 6)", arguments: args) ?? 0
-            s.improved = try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM annotation a JOIN game g ON g.id = a.gameId WHERE \(f) AND a.myMove AND a.improved", arguments: args) ?? 0
-            s.confirmed = try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM annotation a JOIN game g ON g.id = a.gameId WHERE \(f) AND a.checked = 'confirmed'", arguments: args) ?? 0
-            s.refuted = try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM annotation a JOIN game g ON g.id = a.gameId WHERE \(f) AND a.checked = 'refuted'", arguments: args) ?? 0
-            s.openQuestions = try Int.fetchOne(db, sql: "SELECT COALESCE(SUM(openQuestions), 0) FROM game g WHERE \(f)", arguments: args) ?? 0
-            s.analysisMinutes = (try Int.fetchOne(db, sql: "SELECT COALESCE(SUM(analysisSeconds), 0) FROM game g WHERE \(f)", arguments: args) ?? 0) / 60
+            s.games = try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM game g ") ?? 0
+            s.done = try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM game g WHERE status = 'done'") ?? 0
+            s.inProgress = try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM game g WHERE status = 'inProgress'") ?? 0
+            s.critical = try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM annotation a JOIN game g ON g.id = a.gameId WHERE a.critical") ?? 0
+            s.guesses = try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM guess q JOIN game g ON g.id = q.gameId ") ?? 0
+            s.matched = try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM guess q JOIN game g ON g.id = q.gameId WHERE q.matched") ?? 0
+            s.mistakes = try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM annotation a JOIN game g ON g.id = a.gameId WHERE a.myMove AND a.verdict IN \(MoveVerdict.mistakeSQL)") ?? 0
+            s.improved = try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM annotation a JOIN game g ON g.id = a.gameId WHERE a.myMove AND a.improved") ?? 0
+            s.confirmed = try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM annotation a JOIN game g ON g.id = a.gameId WHERE a.checked = 'confirmed'") ?? 0
+            s.refuted = try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM annotation a JOIN game g ON g.id = a.gameId WHERE a.checked = 'refuted'") ?? 0
+            s.openQuestions = try Int.fetchOne(db, sql: "SELECT COALESCE(SUM(openQuestions), 0) FROM game g ") ?? 0
+            s.analysisMinutes = (try Int.fetchOne(db, sql: "SELECT COALESCE(SUM(analysisSeconds), 0) FROM game g ") ?? 0) / 60
             return s
         }) ?? Stats()
     }
@@ -354,9 +395,8 @@ final class GameStore {
     /// Verdicts on your own moves.
     func verdictCounts() -> [MoveVerdict: Int] {
         flush()
-        let f = "1", args: StatementArguments = []
         let rows = (try? dbQueue.read { db in
-            try Row.fetchAll(db, sql: "SELECT a.verdict, COUNT(*) AS n FROM annotation a JOIN game g ON g.id = a.gameId WHERE \(f) AND a.myMove AND a.verdict IS NOT NULL GROUP BY a.verdict", arguments: args)
+            try Row.fetchAll(db, sql: "SELECT a.verdict, COUNT(*) AS n FROM annotation a JOIN game g ON g.id = a.gameId WHERE a.myMove AND a.verdict IS NOT NULL GROUP BY a.verdict")
         }) ?? []
         var out: [MoveVerdict: Int] = [:]
         for r in rows { if let v = MoveVerdict(rawValue: r["verdict"]) { out[v] = r["n"] } }
@@ -403,27 +443,26 @@ final class GameStore {
 
     func monthly(limit: Int = 18) -> [MonthStat] {
         flush()
-        let f = "1", args: StatementArguments = []
         return (try? dbQueue.read { db -> [MonthStat] in
             var byMonth: [String: MonthStat] = [:]
             func stat(_ m: String) -> MonthStat { byMonth[m] ?? MonthStat(month: m) }
             let monthExpr = "strftime('%Y-%m', COALESCE(g.date, g.importedAt))"
-            for r in try Row.fetchAll(db, sql: "SELECT \(monthExpr) AS m, COUNT(*) AS n, SUM(status = 'done') AS d FROM game g WHERE \(f) GROUP BY m", arguments: args) {
+            for r in try Row.fetchAll(db, sql: "SELECT \(monthExpr) AS m, COUNT(*) AS n, SUM(status = 'done') AS d FROM game g GROUP BY m") {
                 var st = stat(r["m"]); st.games = r["n"]; st.analyzed = r["d"]; byMonth[st.month] = st
             }
-            let aSQL = "SELECT \(monthExpr) AS m, a.verdict AS v, a.critical AS c, a.tags AS t, a.candidateHit AS h, a.myMove AS mine FROM annotation a JOIN game g ON g.id = a.gameId WHERE \(f) AND a.mainLine"
+            let aSQL = "SELECT \(monthExpr) AS m, a.verdict AS v, a.critical AS c, a.tags AS t, a.candidateHit AS h, a.myMove AS mine FROM annotation a JOIN game g ON g.id = a.gameId WHERE a.mainLine"
             var tagCounts: [String: [MistakeTag: Int]] = [:]
-            for r in try Row.fetchAll(db, sql: aSQL, arguments: args) {
+            for r in try Row.fetchAll(db, sql: aSQL) {
                 var st = stat(r["m"])
                 if (r["c"] as Bool) { st.critical += 1 }
                 let mine: Bool = r["mine"]
-                if mine, let v: Int = r["v"], v == 2 || v == 4 { st.mistakes += 1 }
+                if mine, let v: Int = r["v"], MoveVerdict.mistakeRawValues.contains(v) { st.mistakes += 1 }
                 if let h: Bool = r["h"] { st.candScored += 1; if h { st.candHits += 1 } }
                 let tags: String = r["t"]
                 for raw in tags.split(separator: ",") { if let t = MistakeTag(rawValue: String(raw)) { tagCounts[st.month, default: [:]][t, default: 0] += 1 } }
                 byMonth[st.month] = st
             }
-            for r in try Row.fetchAll(db, sql: "SELECT \(monthExpr) AS m, COUNT(*) AS n, SUM(matched) AS k FROM guess q JOIN game g ON g.id = q.gameId WHERE \(f) GROUP BY m", arguments: args) {
+            for r in try Row.fetchAll(db, sql: "SELECT \(monthExpr) AS m, COUNT(*) AS n, SUM(matched) AS k FROM guess q JOIN game g ON g.id = q.gameId GROUP BY m") {
                 var st = stat(r["m"]); st.guesses = r["n"]; st.matched = r["k"]; byMonth[st.month] = st
             }
             for (m, counts) in tagCounts { byMonth[m]?.topTag = counts.max { $0.value < $1.value }?.key }
@@ -459,7 +498,7 @@ final class GameStore {
         var tagCounts: [String: [MistakeTag: Int]] = [:]
         for r in rows {
             let f = openingFamily(r["o"])
-            if let v: Int = r["v"], v == 2 || v == 4 { byFamily[f]?.mistakes += 1 }
+            if let v: Int = r["v"], MoveVerdict.mistakeRawValues.contains(v) { byFamily[f]?.mistakes += 1 }
             let tags: String = r["t"]
             for raw in tags.split(separator: ",") { if let t = MistakeTag(rawValue: String(raw)) { tagCounts[f, default: [:]][t, default: 0] += 1 } }
         }
@@ -577,7 +616,7 @@ final class GameStore {
     func sighting(ofPositionKey key: String, as color: PieceColor, excluding gameId: UUID) -> Sighting {
         let rows = (try? dbQueue.read { db in
             try Row.fetchAll(db, sql: """
-                SELECT p.next, g.result FROM position p JOIN game g ON g.id = p.gameId
+                SELECT p.next, g.result, g.id AS gid FROM position p JOIN game g ON g.id = p.gameId
                 WHERE p.key = ? AND g.myColor = ? AND g.id != ?
                 """, arguments: [key, color.rawValue, gameId.uuidString])
         }) ?? []
@@ -592,7 +631,7 @@ final class GameStore {
             by[san] = c
         }
         let list = by.values.sorted { $0.games != $1.games ? $0.games > $1.games : $0.san < $1.san }
-        return Sighting(games: rows.count, continuations: list)
+        return Sighting(games: Set(rows.map { $0["gid"] as String }).count, continuations: list)
     }
 
     // MARK: The goal — Arena Grandmaster on worldchess.com

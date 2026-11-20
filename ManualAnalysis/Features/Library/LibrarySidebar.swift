@@ -174,14 +174,18 @@ struct LibrarySidebar: View {
 
     private func handleDrop(_ providers: [NSItemProvider]) -> Bool {
         var handled = false
-        for p in providers {
-            if p.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) {
-                handled = true
-                p.loadItem(forTypeIdentifier: UTType.fileURL.identifier) { item, _ in
-                    guard let data = item as? Data, let url = URL(dataRepresentation: data, relativeTo: nil) else { return }
-                    Task { @MainActor in importer.importFiles([url]) }
-                }
-            } else if p.hasItemConformingToTypeIdentifier(UTType.plainText.identifier) {
+        let files = providers.filter { $0.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) }
+        if !files.isEmpty {
+            handled = true
+            // Several dropped files go in as one import; the importer runs one job at a time.
+            Task { @MainActor in
+                var urls: [URL] = []
+                for p in files { if let u = await Self.fileURL(from: p) { urls.append(u) } }
+                if !urls.isEmpty { importer.importFiles(urls) }
+            }
+        }
+        for p in providers where !p.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) {
+            if p.hasItemConformingToTypeIdentifier(UTType.plainText.identifier) {
                 handled = true
                 p.loadItem(forTypeIdentifier: UTType.plainText.identifier) { item, _ in
                     let text = (item as? String) ?? (item as? Data).map { String(decoding: $0, as: UTF8.self) }
@@ -191,6 +195,14 @@ struct LibrarySidebar: View {
             }
         }
         return handled
+    }
+
+    private static func fileURL(from p: NSItemProvider) async -> URL? {
+        await withCheckedContinuation { cont in
+            p.loadItem(forTypeIdentifier: UTType.fileURL.identifier) { item, _ in
+                cont.resume(returning: (item as? Data).flatMap { URL(dataRepresentation: $0, relativeTo: nil) })
+            }
+        }
     }
 }
 

@@ -61,10 +61,13 @@ struct GameSummary: Identifiable, Equatable, Hashable, Sendable {
         return source
     }
 
-    /// Text the sidebar search matches directly (notes go through FTS).
-    var searchText: String {
-        [white, black, result, opening ?? "", lesson, siteLabel,
-         date.map { $0.formatted(date: .abbreviated, time: .omitted) } ?? ""]
+    /// Text the sidebar search matches directly (notes go through FTS). Computed once
+    /// when the summary is built, not per keystroke per game.
+    var searchText: String = ""
+
+    private static let searchDate: DateFormatter = { let f = DateFormatter(); f.dateStyle = .medium; f.timeStyle = .none; return f }()
+    mutating func rebuildSearchText() {
+        searchText = [white, black, result, opening ?? "", lesson, siteLabel, date.map { Self.searchDate.string(from: $0) } ?? ""]
             .joined(separator: " ").lowercased()
     }
 
@@ -201,6 +204,14 @@ struct GameRecord: Codable, FetchableRecord, PersistableRecord {
             analyzedAt: row["analyzedAt"], reviewCount: row["reviewCount"], lastReviewedAt: row["lastReviewedAt"],
             openQuestions: row["openQuestions"], analysisSeconds: row["analysisSeconds"],
             termination: row["termination"], longThinks: row["longThinks"], materialSwings: row["materialSwings"])
+    }
+}
+
+extension GameSummary {
+    static func built(from row: Row) -> GameSummary {
+        var s = GameRecord.summary(from: row)
+        s.rebuildSearchText()
+        return s
     }
 }
 
@@ -436,9 +447,11 @@ enum Database {
                 t.add(column: "materialSwings", .integer).notNull().defaults(to: 0)
             }
             // Backfill from the stored trees, once.
+            var skipped = 0
+            defer { if skipped > 0 { Log.store.error("v9-quality: \(skipped) game(s) could not be decoded and were left unscored") } }
             for row in try Row.fetchAll(db, sql: "SELECT id, tree, headers, timeControl, myColor FROM game") {
                 guard let tree = try? JSONDecoder.store.decode(GameTree.self, from: row["tree"] as Data),
-                      let fields = try? JSONDecoder.store.decode([String: String].self, from: row["headers"] as Data) else { continue }
+                      let fields = try? JSONDecoder.store.decode([String: String].self, from: row["headers"] as Data) else { skipped += 1; continue }
                 let color = PieceColor(rawValue: row["myColor"]) ?? .white
                 let q = GameQuality.signals(tree: tree, timeControl: row["timeControl"], myColor: color)
                 try db.execute(sql: "UPDATE game SET termination = ?, longThinks = ?, materialSwings = ? WHERE id = ?",
@@ -447,8 +460,10 @@ enum Database {
         }
         m.registerMigration("v10-lines") { db in
             try db.alter(table: "game") { t in t.add(column: "openingLine", .text).notNull().defaults(to: "") }
+            var skipped = 0
+            defer { if skipped > 0 { Log.store.error("v10-lines: \(skipped) game(s) could not be decoded and have no line") } }
             for row in try Row.fetchAll(db, sql: "SELECT id, tree FROM game") {
-                guard let tree = try? JSONDecoder.store.decode(GameTree.self, from: row["tree"] as Data) else { continue }
+                guard let tree = try? JSONDecoder.store.decode(GameTree.self, from: row["tree"] as Data) else { skipped += 1; continue }
                 try db.execute(sql: "UPDATE game SET openingLine = ? WHERE id = ?",
                                arguments: [tree.mainLineSAN.prefix(GameRecord.lineDepth).joined(separator: " "), row["id"] as String])
             }
@@ -461,10 +476,16 @@ enum Database {
                 t.column("next", .text).notNull()
             }
             try db.create(index: "position_key", on: "position", columns: ["key"])
+            var skipped = 0
+            defer { if skipped > 0 { Log.store.error("v11-positions: \(skipped) game(s) could not be decoded and have no positions") } }
             for row in try Row.fetchAll(db, sql: "SELECT id, tree FROM game") {
-                guard let tree = try? JSONDecoder.store.decode(GameTree.self, from: row["tree"] as Data) else { continue }
+                guard let tree = try? JSONDecoder.store.decode(GameTree.self, from: row["tree"] as Data) else { skipped += 1; continue }
                 for p in PositionRow.rows(gameId: row["id"], tree: tree) { try p.insert(db) }
             }
+        }
+        m.registerMigration("v12-note-orphans") { db in
+            // Notes of games deleted before `delete` cleaned the FTS table.
+            try db.execute(sql: "DELETE FROM note WHERE gameId NOT IN (SELECT id FROM game)")
         }
         return m
     }

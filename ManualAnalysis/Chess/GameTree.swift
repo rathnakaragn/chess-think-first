@@ -83,7 +83,12 @@ enum MoveVerdict: Int, Codable, CaseIterable, Identifiable {
     /// Display order: praise first, then doubt, then errors.
     static let ordered: [MoveVerdict] = [.brilliant, .good, .interesting, .dubious, .mistake, .blunder]
 
+    /// Needs a reason and, to count, a better move: ?!, ? and ??.
     var isError: Bool { self == .mistake || self == .blunder || self == .dubious }
+    /// What the Journal counts as a mistake: ? and ??. Dubious moves get a reason but are not counted.
+    var isMistake: Bool { self == .mistake || self == .blunder }
+    static let mistakeRawValues: [Int] = [MoveVerdict.mistake.rawValue, MoveVerdict.blunder.rawValue]
+    static var mistakeSQL: String { "(" + mistakeRawValues.map(String.init).joined(separator: ", ") + ")" }
 
     init?(symbol: String) {
         guard let v = MoveVerdict.allCases.first(where: { $0.symbol == symbol }) else { return nil }

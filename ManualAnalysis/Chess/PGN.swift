@@ -33,11 +33,13 @@ struct PGNHeaders: Codable, Equatable {
         let parts = raw.split(separator: ".").map(String.init)
         guard parts.count == 3, let y = Int(parts[0]), let m = Int(parts[1]), let d = Int(parts[2]) else { return nil }
         var comps = DateComponents(year: y, month: m, day: d)
+        var calendar = Calendar.current
         if let t = fields["UTCTime"] ?? fields["StartTime"] {
             let tp = t.split(separator: ":").compactMap { Int($0) }
             if tp.count >= 2 { comps.hour = tp[0]; comps.minute = tp[1]; comps.second = tp.count > 2 ? tp[2] : 0 }
+            if fields["UTCTime"] != nil { calendar.timeZone = TimeZone(identifier: "UTC")! }   // the tag says so
         }
-        return Calendar.current.date(from: comps)
+        return calendar.date(from: comps)
     }
 }
 
@@ -46,12 +48,12 @@ enum PGN {
 
     static func headers(_ pgn: String) -> PGNHeaders {
         var out: [String: String] = [:]
-        guard let re = try? NSRegularExpression(pattern: #"^\s*\[(\w+)\s+"([^"]*)"\]\s*$"#, options: .anchorsMatchLines) else {
+        guard let re = try? NSRegularExpression(pattern: #"^\s*\[(\w+)\s+"((?:[^"\\]|\\.)*)"\]\s*$"#, options: .anchorsMatchLines) else {
             return PGNHeaders(fields: out)
         }
         let ns = pgn as NSString
         for m in re.matches(in: pgn, range: NSRange(location: 0, length: ns.length)) {
-            out[ns.substring(with: m.range(at: 1))] = ns.substring(with: m.range(at: 2))
+            out[ns.substring(with: m.range(at: 1))] = unescape(ns.substring(with: m.range(at: 2)))
         }
         return PGNHeaders(fields: out)
     }
@@ -268,6 +270,16 @@ enum PGN {
             else { line += " " + w }
         }
         out += line + "\n"
+        return out
+    }
+
+    /// The inverse of `escape`: `\"` → `"`, `\\` → `\`.
+    static func unescape(_ s: String) -> String {
+        guard s.contains("\\") else { return s }
+        var out = ""; var it = s.makeIterator()
+        while let c = it.next() {
+            if c == "\\", let n = it.next() { out.append(n) } else { out.append(c) }
+        }
         return out
     }
 

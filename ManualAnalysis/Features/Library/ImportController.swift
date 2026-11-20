@@ -113,7 +113,9 @@ final class ImportController {
                 self.progress = "Checking \(site.rawValue) for new games…"
                 do {
                     let known = self.store.existingFingerprints()
-                    let pgn = try await OnlineGames.fetchPGN(site: site, identifier: identifier, max: 100, knownLinks: known,
+                    // No cap on a refresh: the stop rules (known game, month unchanged, older
+                    // than the newest stored) end it. A cap would drop games for good.
+                    let pgn = try await OnlineGames.fetchPGN(site: site, identifier: identifier, max: nil, knownLinks: known,
                                                              stopAtKnown: true, since: self.store.newestDate(source: site.rawValue)) { [weak self] line in
                         self?.progress = line
                     }
@@ -158,8 +160,9 @@ final class ImportController {
         let known = store.existingFingerprints()
         let fresh = parsed.games.filter { !known.contains($0.fingerprint) }
         let added = await store.add(fresh)
-        let dup = parsed.games.count - added
+        let dup = parsed.games.count - added - store.lastAddFailed
         var parts = ["\(added.formatted()) game\(added == 1 ? "" : "s") added" + (Task.isCancelled ? " before you cancelled" : "")]
+        if store.lastAddFailed > 0 { parts.append("\(store.lastAddFailed.formatted()) could not be saved (see the log)") }
         if dup > 0 { parts.append("\(dup.formatted()) already in the library") }
         if parsed.skipped > 0 { parts.append("\(parsed.skipped) skipped") }
         if parsed.notRapid > 0 { parts.append("\(parsed.notRapid.formatted()) not rapid, left out") }

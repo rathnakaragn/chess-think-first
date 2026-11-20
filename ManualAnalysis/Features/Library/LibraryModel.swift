@@ -31,9 +31,18 @@ final class LibraryModel {
 
     private var noteHitsKey: (String, Int)?
     private var noteHits: Set<UUID> = []
+    private var cache: (key: String, revision: Int, games: [GameSummary])?
 
     func filtered(_ store: GameStore) -> [GameSummary] {
         let q = search.trimmingCharacters(in: .whitespaces).lowercased()
+        let key = [q, color, result, site, status.rawValue].joined(separator: "|")
+        if let c = cache, c.key == key, c.revision == store.revision { return c.games }
+        let games = compute(store, q: q)
+        cache = (key, store.revision, games)
+        return games
+    }
+
+    private func compute(_ store: GameStore, q: String) -> [GameSummary] {
         if !q.isEmpty {
             if noteHitsKey?.0 != q || noteHitsKey?.1 != store.revision {
                 noteHits = store.searchNotes(q)

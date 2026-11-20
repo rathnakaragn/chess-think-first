@@ -10,6 +10,7 @@ struct ManualAnalysisApp: App {
         let store = GameStore()
         _store = State(initialValue: store)
         _importer = State(initialValue: ImportController(store: store))
+        AppDelegate.onTerminate = { store.flush() }
     }
 
     var body: some Scene {
@@ -56,8 +57,15 @@ struct HelpCommands: Commands {
     }
 }
 
-/// Files opened from the Finder arrive here; the main view picks them up.
+/// Files opened from the Finder arrive here; the main view picks them up. The store's
+/// last debounced save is flushed here too, whether or not a window is still open.
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    @MainActor static var onTerminate: (() -> Void)?
+
+    func applicationWillTerminate(_ notification: Notification) {
+        MainActor.assumeIsolated { AppDelegate.onTerminate?() }
+    }
+
     func application(_ application: NSApplication, open urls: [URL]) {
         NotificationCenter.default.post(name: .openPGNFiles, object: urls)
     }
