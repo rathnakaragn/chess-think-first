@@ -1,7 +1,12 @@
 # Changelog
 
-## 0.2.0 — 2026-11-19
+## 0.3.0 — 2026-11-20
 
+Review pass: load errors shown, backup before purge off the main thread, a savepoint
+per imported game, deletes safe from queued saves, uncapped refresh with ETags only for
+whole months, flush on quit, one definition of mistake, cached search, MIT licence,
+no personal ids in the repo, goal as a setting, store split into extensions, migration
+and importer tests (schema v12).
 Commitment prompts need the material deficit to last four plies, and show the
 material line, so a trade in progress no longer reads as a sacrifice.
 Position search: the move list shows your other games that reached this position
@@ -16,6 +21,8 @@ Lines card in the Journal: your repertoire as a tree with score per branch (sche
 Up next ranks by game quality without an engine: how the game ended, length, opponent
 in range, long thinks from the clocks, material swings, your main openings, recency.
 Signals stored per game (schema v9, backfilled). Downloads on the Profile tab.
+
+## 0.2.0 — 2026-11-19
 
 Display name: Think First (App Store: Chess Think First). Bundle id unchanged.
 
