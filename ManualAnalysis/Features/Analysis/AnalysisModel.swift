@@ -84,6 +84,7 @@ final class AnalysisModel {
     /// The last edit or board move, for the idle pause.
     @ObservationIgnored var lastActivity = Date()
     @ObservationIgnored var sightingCache: [String: GameStore.Sighting] = [:]
+    @ObservationIgnored var transitionsCache: (key: Int, value: [(id: UUID, kind: Transition)]?) = (0, nil)
     /// Bumped to move keyboard focus into the current note (Return on the board).
     var noteFocusToken = 0
     func focusNote() { noteFocusToken += 1 }

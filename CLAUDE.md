@@ -21,7 +21,7 @@ before reveal, questions with tentative answers, revisit on the second pass) pas
 ## Method
 
 The app follows "How to Analyze Your Games — A ChessDojo Guide" (Kraai, Pruess,
-Kavutskiy; the owner's copy is in `~/Downloads`), scaled to the owner's level
+Kavutskiy; the book is not in the repository), scaled to the owner's level
 (1400-1600) and format (rapid): one or two questions per game with a 45-minute
 budget and tentative answers; critical moments with candidates, threats, plan and
 an own assessment; a mistake counts only when a better move is found and explained;
@@ -110,14 +110,17 @@ edit → just ci (green) → git commit (feat:/fix:) → git push → [milestone
   `~/Library/Containers/com.cybersecify.manualanalysis/Data/Library/Application Support/
   ManualAnalysis/library.sqlite`. Schema and migrations in `Core/Database.swift`
   (`DatabaseMigrator`; add a new `registerMigration` for every schema change, never edit
-  an existing one — six so far: `v1`, `v2-candidates`, `v3-reviews`, `v4-timeclass`,
-  `v5-questions-improvements`, `v6-redlights-aftercheck`, `v7-revisit`, `v8-revisit-date`, `v9-quality`, `v10-lines`, `v11-positions`).
+  an existing one — twelve so far, `v1` through `v12-note-orphans`; the list is the
+  `registerMigration` calls in that file).
 - `position` table: one row per main-line position of each game for the first 24 plies,
   keyed by FEN without move counters (`PositionRow.key`), so transpositions match; written
   in `Database.save`, cascade-deleted with the game. `GameStore.sighting` is the only reader.
 - `docs/METHOD.md` is the in-app help (Help menu, ⌘?, the ? buttons): one `## ` section
   per `HelpTopic` case in `Features/Help/HelpView.swift`; a test checks every case has a
   section. Bundled as a resource through `project.yml`; edit the Markdown, not Swift.
+- `Core/GameStore.swift` is persistence only; the Journal queries, the Lines tree and
+  position search, the goal line and the Up next ranking are extensions in
+  `GameStore+Journal/Lines/Goal/Queue.swift`; `openingFamily` is `Core/OpeningFamily.swift`.
 - `Core/GameQuality.swift` is the engine-free "is this game worth analyzing" ranking
   for Up next: signals (`longThinks`, `materialSwings`, `termination`) computed once at
   import and stored on the game row; the score computed per queue build. Anything that
@@ -142,6 +145,8 @@ edit → just ci (green) → git commit (feat:/fix:) → git push → [milestone
   request sends `Accept: */*`. A live check exists:
   `TEST_RUNNER_MA_LIVE_WORLDCHESS=<player id> just test` runs
   `OnlineGamesTests.testLiveWorldchessDownload` against the site (skipped otherwise).
+- Notarization reads `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_KEY_PATH` from a `.env`
+  next to the justfile (gitignored; `.env.example` shows the shape).
 - Signing: team `SC273R5D22`, bundle `com.cybersecify.manualanalysis`, App Sandbox +
   hardened runtime; entitlements `network.client` and `files.user-selected.read-write`
   (PGN import/export panels).

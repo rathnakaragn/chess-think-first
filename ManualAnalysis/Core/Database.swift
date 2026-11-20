@@ -6,8 +6,36 @@ import GRDB
 // search can query without touching any tree: annotations, guesses, and an FTS5
 // index over everything you have written.
 
+/// What a summary and a full game answer the same way (outcome, site), so the code lives once.
+protocol GameFacts {
+    var result: String { get }
+    var myColor: PieceColor { get }
+    var source: String { get }
+    var siteTag: String? { get }
+}
+
+extension GameFacts {
+    var outcome: ResultStyle {
+        switch (result, myColor) {
+        case ("1-0", .white), ("0-1", .black): return .win
+        case ("1-0", .black), ("0-1", .white): return .loss
+        case ("1/2-1/2", _): return .draw
+        default: return .unknown
+        }
+    }
+
+    var siteLabel: String {
+        let s = (siteTag ?? source).lowercased()
+        // "worldchess.com" contains "chess.com": test the specific names first.
+        if s.contains("worldchess") { return "worldchess.com" }
+        if s.contains("lichess") { return "lichess" }
+        if s.contains("chess.com") { return "chess.com" }
+        return source
+    }
+}
+
 /// What the sidebar and Journal need about a game — no tree.
-struct GameSummary: Identifiable, Equatable, Hashable, Sendable {
+struct GameSummary: Identifiable, Equatable, Hashable, Sendable, GameFacts {
     let id: UUID
     var white: String
     var black: String
@@ -43,23 +71,7 @@ struct GameSummary: Identifiable, Equatable, Hashable, Sendable {
     var myElo: Int? { myColor == .white ? whiteElo : blackElo }
     var timeClass: String? { ManualAnalysis.timeClass(fromControl: timeControl) }
 
-    var outcome: ResultStyle {
-        switch (result, myColor) {
-        case ("1-0", .white), ("0-1", .black): return .win
-        case ("1-0", .black), ("0-1", .white): return .loss
-        case ("1/2-1/2", _): return .draw
-        default: return .unknown
-        }
-    }
-
-    var siteLabel: String {
-        let s = (site ?? source).lowercased()
-        // "worldchess.com" contains "chess.com": test the specific names first.
-        if s.contains("worldchess") { return "worldchess.com" }
-        if s.contains("lichess") { return "lichess" }
-        if s.contains("chess.com") { return "chess.com" }
-        return source
-    }
+    var siteTag: String? { site }
 
     /// Text the sidebar search matches directly (notes go through FTS). Computed once
     /// when the summary is built, not per keystroke per game.

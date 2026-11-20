@@ -142,4 +142,13 @@ final class PGNTreeTests: XCTestCase {
         print("parse: \(Int(perGame * 1000)) ms per 80-ply game → ~\(Int(perGame * 5000)) s for 5,000 games on one core")
         XCTAssertLessThan(perGame, 0.5)
     }
+
+    func testHeaderQuotesRoundTripAndUTCTimeIsUTC() {
+        let h = PGN.headers("[Event \"The \\\"Big\\\" Open\"]\n[Site \"C:\\\\games\"]\n[Date \"2026.01.02\"]\n[UTCTime \"13:00:00\"]\n\n1. e4 *")
+        XCTAssertEqual(h.fields["Event"], "The \"Big\" Open")
+        XCTAssertEqual(h.fields["Site"], "C:\\games")
+        let d = h.parsedDate!
+        var utc = Calendar(identifier: .gregorian); utc.timeZone = TimeZone(identifier: "UTC")!
+        XCTAssertEqual(utc.component(.hour, from: d), 13, "UTCTime is read as UTC, whatever the Mac's zone")
+    }
 }

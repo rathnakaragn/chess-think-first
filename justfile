@@ -1,3 +1,5 @@
+set dotenv-load := true
+
 # macOS task runner (see CLAUDE.md). Install `just`, then run `just` to list recipes.
 # `just ci` is the pre-push gate: generate → build → test.
 
@@ -23,7 +25,8 @@ build:
 # run the unit tests (ChessKit rules, PGN tree round-trips, game store)
 test:
     xcodebuild -project ManualAnalysis.xcodeproj -scheme ManualAnalysis \
-      -destination '{{ dest }}' -quiet test
+      -destination '{{ dest }}' -quiet test \
+      -skip-testing:ManualAnalysisTests/SnapshotTests -skip-testing:ManualAnalysisTests/LiveSiteTests
 
 # render the screens to PNGs (see CLAUDE.md "Seeing the UI"); prints the file paths
 snapshots:
@@ -42,9 +45,11 @@ release: generate
     @echo "→ dist/{{ app }}"
 
 # ---- distribution (mirrors ../ChessAnalysis) ----
-asc_key_id := "XXXXXXXXXX"
-asc_issuer := "00000000-0000-0000-0000-000000000000"
-asc_key := "~/.appstoreconnect/private_keys/AuthKey_XXXXXXXXXX.p8"
+# App Store Connect API key for notarization: put ASC_KEY_ID, ASC_ISSUER_ID and
+# ASC_KEY_PATH in a .env file next to this justfile (gitignored); see CLAUDE.md.
+asc_key_id := env_var_or_default("ASC_KEY_ID", "")
+asc_issuer := env_var_or_default("ASC_ISSUER_ID", "")
+asc_key := env_var_or_default("ASC_KEY_PATH", "")
 archive := "/tmp/ManualAnalysis.xcarchive"
 devid_dir := "/tmp/ManualAnalysis-devid"
 

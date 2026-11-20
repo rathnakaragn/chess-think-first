@@ -71,8 +71,8 @@ final class OnlineGamesTests: XCTestCase {
         XCTAssertFalse(OnlineGames.worldchessReachedKnown(entries, since: OnlineGames.worldchessDate("2026-11-18T10:30:00Z")!),
                        "within the hour's margin: keep paging")
         let profile = try JSONDecoder().decode(OnlineGames.WorldchessProfile.self,
-                                               from: Data(#"{"id":1166133,"username":"rathnakaragn","first_name":"Rathnakara G","last_name":"N","games_hidden":false}"#.utf8))
-        XCTAssertEqual(profile.id, 1166133)
+                                               from: Data(#"{"id":4242,"username":"someplayer","first_name":"Some","last_name":"Player","games_hidden":false}"#.utf8))
+        XCTAssertEqual(profile.id, 4242)
         XCTAssertEqual(profile.gamesHidden, false)
     }
 }

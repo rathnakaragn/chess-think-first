@@ -130,9 +130,21 @@ private struct AnalysisSettings: View {
     @AppStorage(AppConfig.showMaterialKey) private var showMaterial = false
     @AppStorage(AppConfig.budgetMinutesKey) private var budgetMinutes = 45
     @AppStorage(AppConfig.autoRefreshKey) private var autoRefresh = true
+    @AppStorage(AppConfig.goalRatingKey) private var goalRating = 2000
+    @AppStorage(AppConfig.goalGamesKey) private var goalGames = 50
 
     var body: some View {
         Form {
+            Section {
+                Stepper("Rating to reach: \(goalRating)", value: $goalRating, in: 1000...2600, step: 50)
+                Stepper("Held for \(goalGames) consecutive rapid games", value: $goalGames, in: 10...200, step: 10)
+            } header: {
+                Text("Goal")
+            } footer: {
+                Text("Shown at the top of the Journal from the ratings on your worldchess.com games. FIDE Online Arena titles: ACM 1100, AFM 1400, AIM 1700, AGM 2000, each held for 50 rapid games."
+                     + (AppConfig.goalTitle.map { " Yours is \($0)." } ?? ""))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
             Section {
                 Toggle("Check for new games when the app opens (once a day)", isOn: $autoRefresh)
             } header: {

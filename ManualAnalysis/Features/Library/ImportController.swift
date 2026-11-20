@@ -100,6 +100,10 @@ final class ImportController {
 
     /// Refresh: every site with an identifier set is asked for games newer than the
     /// library holds. One line reports the result per site.
+    func refresh(identity me: AppConfig.Identity) {
+        refresh(chesscom: me.chesscom, lichess: me.lichess, worldchess: me.worldchess)
+    }
+
     func refresh(chesscom: String, lichess: String, worldchess: String) {
         let sites: [(OnlineGames.Site, String)] = [(.chesscom, chesscom), (.lichess, lichess), (.worldchess, worldchess)]
             .filter { !$0.1.trimmingCharacters(in: .whitespaces).isEmpty }

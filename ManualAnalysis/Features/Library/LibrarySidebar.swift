@@ -12,9 +12,6 @@ struct LibrarySidebar: View {
     let store: GameStore
     @Bindable var library: LibraryModel
     let importer: ImportController
-    @AppStorage(AppConfig.chesscomUserKey) private var chesscomUser = ""
-    @AppStorage(AppConfig.lichessUserKey) private var lichessUser = ""
-    @AppStorage(AppConfig.worldchessIdKey) private var worldchessId = ""
     @State private var deleting: GameSummary?
     @State private var dropTargeted = false
 
@@ -93,7 +90,7 @@ struct LibrarySidebar: View {
         .toolbar {
             ToolbarItem {
                 Button {
-                    importer.refresh(chesscom: chesscomUser, lichess: lichessUser, worldchess: worldchessId)
+                    importer.refresh(identity: AppConfig.identity)
                 } label: {
                     Label("Refresh", systemImage: "arrow.clockwise")
                 }
@@ -103,7 +100,7 @@ struct LibrarySidebar: View {
             ToolbarItem {
                 Menu {
                     Button("Refresh — new games from every site") {
-                        importer.refresh(chesscom: chesscomUser, lichess: lichessUser, worldchess: worldchessId)
+                        importer.refresh(identity: AppConfig.identity)
                     }
                     Divider()
                     Button("Import PGN files…") { importer.openFiles() }
@@ -111,9 +108,10 @@ struct LibrarySidebar: View {
                     Button("Paste PGN from clipboard") { importer.pasteFromClipboard() }
                         .keyboardShortcut("v", modifiers: [.command, .shift])
                     Divider()
-                    siteMenu(.chesscom, identifier: chesscomUser)
-                    siteMenu(.lichess, identifier: lichessUser)
-                    siteMenu(.worldchess, identifier: worldchessId)
+                    let me = AppConfig.identity
+                    siteMenu(.chesscom, identifier: me.chesscom)
+                    siteMenu(.lichess, identifier: me.lichess)
+                    siteMenu(.worldchess, identifier: me.worldchess)
                     Divider()
                     SettingsLink { Text("Settings…") }
                 } label: {

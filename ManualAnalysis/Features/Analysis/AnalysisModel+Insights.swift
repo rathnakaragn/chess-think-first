@@ -94,7 +94,14 @@ extension AnalysisModel {
     /// that gave material away or a pawn move that cannot be undone past move 10
     /// (commitments, at most three), and the first position with both queens gone.
     var transitions: [(id: UUID, kind: Transition)] {
-        cached(\.transitions) { computeTransitions().map { (id: $0.0, kind: $0.1) } }
+        // Keyed by the main line's node ids: typing a note bumps `treeVersion` but does not
+        // move a piece, and this is the one insight that parses a FEN per main-line node.
+        var h = Hasher(); h.combine(tree.mainLine); h.combine(myColor)
+        let key = h.finalize()
+        if transitionsCache.key == key, let t = transitionsCache.value { return t }
+        let t = computeTransitions().map { (id: $0.0, kind: $0.1) }
+        transitionsCache = (key, t)
+        return t
     }
 
     private func computeTransitions() -> [(UUID, Transition)] {
@@ -257,7 +264,6 @@ extension AnalysisModel {
         var version = -1
         var revisit: [UUID]?
         var unevaluated: [UUID]?
-        var transitions: [(id: UUID, kind: Transition)]?
         var overview: [NoteEntry]?
         var rows: [Row]?
         var rowsKey = ""

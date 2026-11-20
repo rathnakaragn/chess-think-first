@@ -1,3 +1,4 @@
+import GRDB
 import XCTest
 @testable import ManualAnalysis
 
@@ -244,6 +245,7 @@ final class AnalysisModelTests: XCTestCase {
         XCTAssertTrue(q[0].reasons.contains("loss"))
         XCTAssertTrue(q[0].reasons.contains("much stronger opponent"))
         XCTAssertTrue(q[0].reasons.contains("over in 4 moves"))
+        XCTAssertGreaterThan(q[0].score, q[1].score, "the ranking is by score, the reasons explain it")
         let o = store.byOpening()
         XCTAssertEqual(o.count, 1)
         XCTAssertEqual(o[0].family, "Ruy Lopez")
@@ -511,7 +513,9 @@ final class AnalysisModelTests: XCTestCase {
         XCTAssertTrue(m.atRoot)
         XCTAssertTrue(m.autoplay)
         XCTAssertEqual(m.panel, .think)
-        try? await Task.sleep(for: .milliseconds(1300))
+        AnalysisModel.autoplayInterval = .milliseconds(20)
+        defer { AnalysisModel.autoplayInterval = .seconds(1) }
+        try? await Task.sleep(for: .milliseconds(150))
         XCTAssertFalse(m.atRoot, "autoplay advanced")
         m.stopAutoplay()
         XCTAssertEqual(m.decisionCount, 4)
@@ -588,8 +592,10 @@ final class AnalysisModelTests: XCTestCase {
 
     func testReplayEndTicksTheStepAndReviewFallsBackToTransitions() async {
         let (m, _) = makeModel()
+        AnalysisModel.autoplayInterval = .milliseconds(20)
+        defer { AnalysisModel.autoplayInterval = .seconds(1) }
         m.startStep(.play)
-        try? await Task.sleep(for: .seconds(9.5))     // 8 plies at one a second, then the end
+        try? await Task.sleep(for: .milliseconds(400))     // 8 plies at 20 ms, then the end
         XCTAssertTrue(m.isDone(.play), "reaching the end ticks Play through")
         XCTAssertTrue(m.atRoot, "and goes back to the start for the game notes")
         XCTAssertEqual(m.currentStep, .think)
@@ -806,5 +812,57 @@ final class AnalysisModelTests: XCTestCase {
         XCTAssertFalse(m.transitions.map(\.kind).contains(.commitment), "a recapture on the third ply is a trade, not a commitment")
         let before = m.tree.mainLine[19]                                    // after 10... Nh5
         XCTAssertEqual(m.materialBalances(from: before, plies: 4), [0, 1, -2, 1, 1])
+    }
+
+    /// A library written by the first build (schema v1) opens in this one: every later
+    /// migration runs over its rows and the derived columns and tables are filled.
+    func testLibraryFromSchemaV1MigratesToLatest() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("ma-v1-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let url = dir.appendingPathComponent("library.sqlite")
+        let old = try DatabaseQueue(path: url.path)
+        try Database.migrator.migrate(old, upTo: "v1")
+        let game = GameImporter.parse(pgn, source: "pgn", myNames: ["me"]).games[0]
+        try old.write { db in
+            try db.execute(sql: """
+                INSERT INTO game (id, white, black, myColor, result, date, importedAt, site, link, opening, timeControl,
+                    whiteElo, blackElo, source, fingerprint, status, lesson, impressions, analyzedAt, checklist,
+                    plyCount, criticalCount, headers, tree, solitaire, notes)
+                VALUES (?, 'me', 'them', 'white', ?, NULL, ?, NULL, NULL, 'Ruy Lopez', '600', NULL, NULL, 'pgn', 'fp-v1', 'new', '', '', NULL, '',
+                    ?, 0, ?, ?, ?, '')
+                """, arguments: [game.id.uuidString, game.result, Date(), game.plyCount,
+                                 try JSONEncoder.store.encode(game.headers.fields), try JSONEncoder.store.encode(game.tree), try JSONEncoder.store.encode([SolitaireAttempt]())])
+        }
+        try old.close()
+        let store = GameStore(databaseURL: url)
+        XCTAssertNil(store.loadError)
+        XCTAssertEqual(store.count, 1, "the v1 row survived eleven migrations")
+        let s = store.summaries[0]
+        XCTAssertEqual(s.result, game.result)
+        XCTAssertEqual(openingFamily(s.opening), "Ruy Lopez")
+        let line: String? = try store.dbQueue.read { db in try String.fetchOne(db, sql: "SELECT openingLine FROM game") }
+        XCTAssertEqual(line?.hasPrefix("e4 e5"), true, "v10 filled the line")
+        let positions: Int = try store.dbQueue.read { db in try Int.fetchOne(db, sql: "SELECT count(*) FROM position") ?? 0 }
+        XCTAssertGreaterThan(positions, 4, "v11 filled the positions")
+        XCTAssertNotNil(store.load(s.id), "the tree decodes")
+        try? FileManager.default.removeItem(at: dir)
+    }
+
+    func testImportControllerReadsFilesAndReportsDuplicates() async throws {
+        let store = makeStore()
+        let importer = ImportController(store: store)
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("ma-files-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let a = dir.appendingPathComponent("a.pgn"), b = dir.appendingPathComponent("b.pgn")
+        try pgn.write(to: a, atomically: true, encoding: .utf8)
+        try pgn.replacingOccurrences(of: "4. Ba4 Nf6", with: "4. Bxc6 dxc6").write(to: b, atomically: true, encoding: .utf8)   // a different game
+        importer.importFiles([a, b, a])
+        var waited = 0
+        while importer.busy, waited < 200 { try await Task.sleep(for: .milliseconds(25)); waited += 1 }
+        XCTAssertFalse(importer.busy)
+        XCTAssertEqual(store.count, 2, "two distinct games from three files")
+        XCTAssertEqual(importer.message?.contains("2 games added"), true, importer.message ?? "")
+        XCTAssertEqual(importer.message?.contains("1 already in the library"), true, importer.message ?? "")
+        try? FileManager.default.removeItem(at: dir)
     }
 }

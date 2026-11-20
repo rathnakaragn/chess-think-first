@@ -79,14 +79,14 @@ struct MainView: View {
             if let urls = note.object as? [URL] { importer.importFiles(urls) }
         }
         .onReceive(NotificationCenter.default.publisher(for: .refreshRequested)) { _ in
-            importer.refresh(chesscom: chesscomUser, lichess: lichessUser, worldchess: worldchessId)
+            importer.refresh(identity: AppConfig.identity)
         }
         .task {
             // Once a day, on launch: ask every site for new games. Nothing else happens by itself.
             let last = UserDefaults.standard.object(forKey: AppConfig.lastAutoRefreshKey) as? Date
             guard AppConfig.autoRefresh, AppConfig.identity.hasAnySite, AppConfig.autoRefreshDue(last: last), !importer.busy else { return }
             UserDefaults.standard.set(Date(), forKey: AppConfig.lastAutoRefreshKey)
-            importer.refresh(chesscom: chesscomUser, lichess: lichessUser, worldchess: worldchessId)
+            importer.refresh(identity: AppConfig.identity)
         }
         .alert("Import", isPresented: Binding(get: { importer.errorMessage != nil }, set: { if !$0 { importer.errorMessage = nil } })) {
             Button("OK") { importer.errorMessage = nil }

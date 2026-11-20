@@ -98,7 +98,7 @@ struct RedLight: Codable, Identifiable, Equatable {
 
 /// A game in the library: its tree, where it came from, and everything you have
 /// written about it.
-struct StoredGame: Codable, Identifiable, Equatable {
+struct StoredGame: Codable, Identifiable, Equatable, GameFacts {
     var id = UUID()
     var headers: PGNHeaders
     var tree: GameTree
@@ -139,23 +139,7 @@ struct StoredGame: Codable, Identifiable, Equatable {
     var opening: String? { headers.openingName }
     var plyCount: Int { tree.mainLine.count }
 
-    var outcome: ResultStyle {
-        switch (result, myColor) {
-        case ("1-0", .white), ("0-1", .black): return .win
-        case ("1-0", .black), ("0-1", .white): return .loss
-        case ("1/2-1/2", _): return .draw
-        default: return .unknown
-        }
-    }
-
-    var siteLabel: String {
-        let s = (headers.site ?? source).lowercased()
-        // "worldchess.com" contains "chess.com": test the specific names first.
-        if s.contains("worldchess") { return "worldchess.com" }
-        if s.contains("lichess") { return "lichess" }
-        if s.contains("chess.com") { return "chess.com" }
-        return source
-    }
+    var siteTag: String? { headers.site }
 
     var criticalCount: Int { tree.criticalNodes.count }
     var hasNotes: Bool { !lesson.isEmpty || !impressions.isEmpty || tree.annotatedNodes.contains { $0.hasAnnotation } }

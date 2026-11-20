@@ -146,17 +146,12 @@ reveal, judge, write the lesson, move on.
   material away (commitments, up to three), and the first position with both queens
   gone (into the endgame). Each shows a prompt with the book's question in the Think
   panel, and the Game tab lists them with whether you assessed them.
-- **Protocol** — **questions** first (answers in the same editor), then the **game
-  notes** editor with a template (first impressions, where it turned, after the check),
-  then one or two things you want to know about the
-  game, a timer against the book's 45-minute budget for a rapid game (⌘T), and a
-  tentative answer each; seven steps: replay, impressions, questions, critical
-  moments, improvements for mistakes, second pass, lesson. A lesson can become a **red light**,
-  general or tied to the opening family. **After the check**: once the lesson exists,
-  check your lines elsewhere and write what it changed. "Mark analyzed" is an explicit
-  button.
-- **Guess the move** — retired from the toolbar: hide-next plus candidates measures the
-  same thing better. Earlier sessions still show in the Game tab.
+- **Three steps** — Play through (next moves hidden, one move a second), Think and
+  judge (candidates before the reveal, verdict after, a better move and a reason for
+  a mistake, questions with tentative answers against the 45-minute budget), Lesson
+  (one sentence, a red light if it keeps coming back, "Mark analyzed"). Done moves
+  between steps and says what is missing; it never blocks.
+- **Guess the move** — retired: hide-next plus candidates measures the same thing better.
 - **Up next** — the queue: reviews due and second passes first, then unanalyzed games
   ranked by what is likely to teach you something, judged without an engine: losses
   and draws; decided on the board rather than on the clock (Termination tag); 25–60

@@ -21,13 +21,16 @@ extension AnalysisModel {
         if autoplay { stopAutoplay() } else { startAutoplay() }
     }
 
+    /// One move a second; tests shorten it.
+    nonisolated(unsafe) static var autoplayInterval: Duration = .seconds(1)
+
     func startAutoplay() {
         guard canForward else { return }
         autoplay = true
         autoplayTask?.cancel()
         autoplayTask = Task { [weak self] in
             while let self, self.autoplay, !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(1))
+                try? await Task.sleep(for: Self.autoplayInterval)
                 guard self.autoplay, !Task.isCancelled else { return }
                 if self.canForward { self.forward() } else { self.replayFinished() }
             }

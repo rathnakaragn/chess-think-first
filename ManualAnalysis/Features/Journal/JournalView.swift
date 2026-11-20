@@ -149,7 +149,7 @@ struct JournalView: View {
     private var goalCard: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline) {
-                Label("Goal: Arena Grandmaster", systemImage: "trophy").font(.headline)
+                Label("Goal: " + (AppConfig.goalTitle ?? "\(AppConfig.goalRating) on worldchess.com"), systemImage: "trophy").font(.headline)
                 HelpButton(topic: .journal)
                 Spacer()
                 Text("\(AppConfig.goalRating) held for \(AppConfig.goalGames) rapid games on worldchess.com")

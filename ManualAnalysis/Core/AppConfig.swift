@@ -55,11 +55,25 @@ enum AppConfig {
         let t = UserDefaults.standard.string(forKey: gameTemplateKey) ?? ""
         return t.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? defaultGameTemplate : t
     }
-    /// The goal: FIDE Online Arena's Arena Grandmaster, earned on worldchess.com by holding
-    /// a rapid rating of 2000 for 50 consecutive games. Rating and games from FIDE's rules.
-    static let goalRating = 2000
-    static let goalGames = 50
+    /// The goal line in the Journal. Defaults to FIDE Online Arena's Arena Grandmaster:
+    /// a rapid rating of 2000 held for 50 consecutive games on worldchess.com. Both numbers
+    /// are settings (Settings → Analysis) so another title, or none, is a two-field change.
+    static let goalRatingKey = "goalRating"
+    static let goalGamesKey = "goalGames"
     static let goalSite = "worldchess.com"
+    static var goalRating: Int { let v = UserDefaults.standard.integer(forKey: goalRatingKey); return v > 0 ? v : 2000 }
+    static var goalGames: Int { let v = UserDefaults.standard.integer(forKey: goalGamesKey); return v > 0 ? v : 50 }
+    /// The Arena title the goal matches, if any (FIDE's thresholds).
+    static var goalTitle: String? {
+        guard goalGames == 50 else { return nil }
+        switch goalRating {
+        case 2000: return "Arena Grandmaster"
+        case 1700: return "Arena International Master"
+        case 1400: return "Arena FIDE Master"
+        case 1100: return "Arena Candidate Master"
+        default: return nil
+        }
+    }
 
     /// Check every site for new games when the app opens, at most once a day.
     static let autoRefreshKey = "autoRefreshDaily"

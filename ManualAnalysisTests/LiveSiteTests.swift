@@ -11,8 +11,10 @@ final class LiveSiteTests: XCTestCase {
             throw XCTSkip("set TEST_RUNNER_MA_LIVE_WORLDCHESS=<player id> to run against the site")
         }
         let pgn = try await OnlineGames.fetchPGN(site: .worldchess, identifier: id, max: 3)
-        let profile = try await OnlineGames.worldchessResolve("rathnakaragn", progress: { _ in })
-        XCTAssertEqual(profile.id, 1166133, "a username resolves to the id")
+        if let user = ProcessInfo.processInfo.environment["MA_LIVE_WORLDCHESS_USER"], !user.isEmpty {
+            let profile = try await OnlineGames.worldchessResolve(user, progress: { _ in })
+            XCTAssertEqual(String(profile.id), id, "the username resolves to the player id")
+        }
         let games = GameImporter.parse(pgn, source: "worldchess.com", myNames: [AppConfig.displayName.lowercased()])
         XCTAssertEqual(games.games.count, 3, pgn.prefix(400).description)
         for g in games.games {
