@@ -762,4 +762,29 @@ final class AnalysisModelTests: XCTestCase {
         }
         XCTAssertNotNil(HelpDoc.shared.section(for: .steps), "METHOD.md is bundled with the app")
     }
+
+    func testPositionSearchFindsTranspositionsAndNextMoves() {
+        let store = makeStore()
+        let base = "[White \"me\"]\n[Black \"them\"]\n[TimeControl \"600\"]\n"
+        let g1 = base + "[Result \"1-0\"]\n[Link \"https://x/1\"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 1-0"
+        let g2 = base + "[Result \"0-1\"]\n[Link \"https://x/2\"]\n\n1. Nf3 Nc6 2. e4 e5 3. Bb5 a6 0-1"      // same position after move 2, other order
+        let g3 = base + "[Result \"1-0\"]\n[Link \"https://x/3\"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bc4 Nf6 1-0"
+        let g4 = base.replacingOccurrences(of: "[White \"me\"]\n[Black \"them\"]", with: "[White \"them\"]\n[Black \"me\"]")
+            + "[Result \"1-0\"]\n[Link \"https://x/4\"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bc4 d6 1-0"             // me as Black: not counted for White
+        store.addNow(GameImporter.parse([g1, g2, g3, g4].joined(separator: "\n\n"), source: "pgn", myNames: ["me"]).games)
+        let first = store.summaries.first { $0.result == "1-0" && $0.myColor == .white }!
+        let m = AnalysisModel(game: store.load(first.id)!, store: store, hideFuture: false)
+        m.forward(); m.forward(); m.forward(); m.forward()                      // after 2... Nc6
+        let s = m.sighting
+        XCTAssertEqual(s.games, 2, "the transposed game and the other 1.e4 game, not this one, not the Black game")
+        XCTAssertEqual(s.continuations.map(\.san), ["Bb5", "Bc4"], "most played first, ties by name")
+        XCTAssertEqual(s.continuations[0].games, 1)
+        XCTAssertEqual(s.continuations[0].scorePct, 0, "the Bb5 game was lost")
+        XCTAssertEqual(s.continuations[1].scorePct, 100)
+        m.toEnd()
+        XCTAssertEqual(m.sighting.games, 0, "nobody else reached the final position")
+        store.delete(first.id)
+        let n = try? store.dbQueue.read { db in try Int.fetchOne(db, sql: "SELECT count(*) FROM position WHERE gameId = ?", arguments: [first.id.uuidString]) }
+        XCTAssertEqual(n, 0, "position rows go with the game")
+    }
 }

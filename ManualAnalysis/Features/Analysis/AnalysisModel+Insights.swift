@@ -4,6 +4,16 @@ import SwiftUI
 
 /// Derived views of the tree: revisit marks, unevaluated lines, transitions, the move list rows, the notes overview.
 extension AnalysisModel {
+    /// Your other games, same color, that reached the current position, and what you played.
+    /// Cached per position key; the library does not change while a game is open.
+    var sighting: GameStore.Sighting {
+        let key = PositionRow.key(fen: node.fen)
+        if let s = sightingCache[key] { return s }
+        let s = node.ply < PositionRow.depth ? store.sighting(ofPositionKey: key, as: myColor, excluding: game.id) : .none
+        sightingCache[key] = s
+        return s
+    }
+
     struct NoteEntry: Identifiable {
         let id: UUID
         let label: String        // "6. Nxf7?" or "Game"

@@ -204,6 +204,40 @@ struct GameRecord: Codable, FetchableRecord, PersistableRecord {
     }
 }
 
+/// The `position` table: the positions of each game's main line for the first
+/// `PositionRow.depth` plies, keyed so the same position reached by another move
+/// order matches. `next` is the move played from it in that game ("" at the end).
+struct PositionRow: Codable, FetchableRecord, PersistableRecord {
+    static let databaseTableName = "position"
+    static let depth = 24
+
+    var gameId: String
+    var ply: Int
+    var key: String
+    var next: String
+
+    /// Placement, side to move and castling rights. The en passant square is left out:
+    /// it differs by move order (1. e4 e5 2. Nf3 Nc6 vs 1. Nf3 Nc6 2. e4 e5) in positions
+    /// that are the same for every practical purpose; a real en passant chance is rare
+    /// in the first 12 moves and is not worth losing transpositions over.
+    static func key(fen: String) -> String {
+        fen.split(separator: " ").prefix(3).joined(separator: " ")
+    }
+
+    static func rows(gameId: String, tree: GameTree) -> [PositionRow] {
+        var out: [PositionRow] = []
+        var cur = tree.rootID
+        var ply = 0
+        while ply < depth, let node = tree.nodes[cur] {
+            let next = node.children.first.flatMap { tree.nodes[$0]?.san } ?? ""
+            out.append(PositionRow(gameId: gameId, ply: ply, key: key(fen: node.fen), next: next))
+            guard let n = node.children.first else { break }
+            cur = n; ply += 1
+        }
+        return out
+    }
+}
+
 /// The `annotation` table: one row per annotated node, rebuilt from the tree on save.
 struct AnnotationRow: Codable, FetchableRecord, PersistableRecord {
     static let databaseTableName = "annotation"
@@ -419,6 +453,19 @@ enum Database {
                                arguments: [tree.mainLineSAN.prefix(GameRecord.lineDepth).joined(separator: " "), row["id"] as String])
             }
         }
+        m.registerMigration("v11-positions") { db in
+            try db.create(table: "position") { t in
+                t.belongsTo("game", onDelete: .cascade).notNull()
+                t.column("ply", .integer).notNull()
+                t.column("key", .text).notNull()
+                t.column("next", .text).notNull()
+            }
+            try db.create(index: "position_key", on: "position", columns: ["key"])
+            for row in try Row.fetchAll(db, sql: "SELECT id, tree FROM game") {
+                guard let tree = try? JSONDecoder.store.decode(GameTree.self, from: row["tree"] as Data) else { continue }
+                for p in PositionRow.rows(gameId: row["id"], tree: tree) { try p.insert(db) }
+            }
+        }
         return m
     }
 
@@ -431,7 +478,9 @@ enum Database {
         try db.execute(sql: "DELETE FROM annotation WHERE gameId = ?", arguments: [id])
         try db.execute(sql: "DELETE FROM guess WHERE gameId = ?", arguments: [id])
         try db.execute(sql: "DELETE FROM note WHERE gameId = ?", arguments: [id])
+        try db.execute(sql: "DELETE FROM position WHERE gameId = ?", arguments: [id])
         for a in AnnotationRow.rows(for: g) { try a.insert(db) }
+        for p in PositionRow.rows(gameId: id, tree: g.tree) { try p.insert(db) }
         for s in g.solitaire {
             try GuessRow(gameId: id, ply: s.ply, guessed: s.guessed, actual: s.actual, matched: s.matched, at: s.at,
                          inCandidates: s.inCandidates).insert(db)

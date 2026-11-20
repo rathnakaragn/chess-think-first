@@ -28,6 +28,7 @@ struct MoveTreePane: View {
                         }
                         Text(model.game.result).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                             .padding(.leading, 8).padding(.top, 6)
+                        sightingFooter
                     }
                     .padding(.vertical, 6)
                 }
@@ -35,6 +36,43 @@ struct MoveTreePane: View {
                     withAnimation { proxy.scrollTo(id.uuidString, anchor: .center) }
                 }
             }
+        }
+    }
+
+    /// Your other games that reached this position, and what you played from it.
+    /// Kept quiet until you have revealed your move here, so it cannot act as a hint.
+    @ViewBuilder private var sightingFooter: some View {
+        let s = model.sighting
+        if s.games > 0 {
+            let hidden = model.hideFuture && model.canForward && model.isMyTurn
+            VStack(alignment: .leading, spacing: 3) {
+                Divider().padding(.vertical, 4)
+                HStack(spacing: 4) {
+                    Image(systemName: "rectangle.stack").font(.caption2)
+                    Text("Reached in \(s.games) other game\(s.games == 1 ? "" : "s") as \(model.myColor == .white ? "White" : "Black")")
+                        .font(.caption.weight(.semibold))
+                }
+                .foregroundStyle(.secondary)
+                if hidden {
+                    Text("What you played from here shows after you reveal this move.").font(.caption).foregroundStyle(.tertiary)
+                } else {
+                    FlowLayout(spacing: 6, lineSpacing: 3) {
+                        ForEach(s.continuations.prefix(6)) { c in
+                            HStack(spacing: 3) {
+                                Text(c.san.isEmpty ? "game over" : c.san).font(.caption.weight(.medium))
+                                Text("\(c.games) · \(c.scorePct)%").font(.caption2.monospacedDigit())
+                                    .foregroundStyle(c.games >= 3 && c.scorePct < 45 ? Theme.error : c.games >= 3 && c.scorePct >= 55 ? Theme.praise : .secondary)
+                            }
+                            .padding(.horizontal, 6).padding(.vertical, 2)
+                            .background(Theme.fill, in: Capsule())
+                            .help("\(c.wins) won, \(c.draws) drawn, \(c.losses) lost")
+                        }
+                    }
+                    .padding(.top, 2)
+                }
+            }
+            .padding(.horizontal, 8)
+            .help("Same position by any move order, in the first \(PositionRow.depth / 2) moves of your games. Your own games, nothing else.")
         }
     }
 

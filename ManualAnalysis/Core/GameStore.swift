@@ -557,6 +557,44 @@ final class GameStore {
         summaries.filter { $0.outcome == .loss && $0.sortDate >= from && GameQuality.ending(termination: $0.termination, result: $0.result) == .clock }.count
     }
 
+    // MARK: Position search — "from here, in your other games"
+
+    struct Continuation: Identifiable, Equatable {
+        var san: String                // "" when the game ended here
+        var games = 0, wins = 0, draws = 0, losses = 0
+        var id: String { san }
+        var scorePct: Int { games > 0 ? Int((Double(wins) + 0.5 * Double(draws)) / Double(games) * 100) : 0 }
+    }
+
+    struct Sighting: Equatable {
+        var games = 0                  // other games of yours, same color, that reached the position
+        var continuations: [Continuation] = []   // biggest first
+        static let none = Sighting()
+    }
+
+    /// Your other games as `color` that reached the position `key` (a `PositionRow.key`)
+    /// by any move order, within the first `PositionRow.depth` plies, and what you played next.
+    func sighting(ofPositionKey key: String, as color: PieceColor, excluding gameId: UUID) -> Sighting {
+        let rows = (try? dbQueue.read { db in
+            try Row.fetchAll(db, sql: """
+                SELECT p.next, g.result FROM position p JOIN game g ON g.id = p.gameId
+                WHERE p.key = ? AND g.myColor = ? AND g.id != ?
+                """, arguments: [key, color.rawValue, gameId.uuidString])
+        }) ?? []
+        var by: [String: Continuation] = [:]
+        for r in rows {
+            let san: String = r["next"], result: String = r["result"]
+            var c = by[san] ?? Continuation(san: san)
+            c.games += 1
+            if result == "1/2-1/2" { c.draws += 1 }
+            else if result == "*" { }
+            else if (result == "1-0") == (color == .white) { c.wins += 1 } else { c.losses += 1 }
+            by[san] = c
+        }
+        let list = by.values.sorted { $0.games != $1.games ? $0.games > $1.games : $0.san < $1.san }
+        return Sighting(games: rows.count, continuations: list)
+    }
+
     // MARK: The goal — Arena Grandmaster on worldchess.com
 
     struct GoalProgress: Equatable {

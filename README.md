@@ -168,6 +168,9 @@ reveal, judge, write the lesson, move on.
 - **Red lights** — your rules, distilled from lessons: a card in the Journal to add,
   edit and remove them, a "Before you play" card on the welcome screen, and the
   matching ones inside each game's Think tab.
+- **Reached in your other games** (under the move list) — the same position by any move
+  order in the first 12 moves of your games with the same color, and what you played from
+  it with the score for each. Shown after you reveal your move, never before.
 - **Help** (Help menu, ⌘?, or the ? beside a panel) — the method and every term in it,
   from `docs/METHOD.md`, bundled with the app and readable on GitHub.
 - **Journal** — opens with the **goal line**: your worldchess rapid rating against

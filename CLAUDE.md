@@ -111,7 +111,10 @@ edit → just ci (green) → git commit (feat:/fix:) → git push → [milestone
   ManualAnalysis/library.sqlite`. Schema and migrations in `Core/Database.swift`
   (`DatabaseMigrator`; add a new `registerMigration` for every schema change, never edit
   an existing one — six so far: `v1`, `v2-candidates`, `v3-reviews`, `v4-timeclass`,
-  `v5-questions-improvements`, `v6-redlights-aftercheck`, `v7-revisit`, `v8-revisit-date`, `v9-quality`, `v10-lines`).
+  `v5-questions-improvements`, `v6-redlights-aftercheck`, `v7-revisit`, `v8-revisit-date`, `v9-quality`, `v10-lines`, `v11-positions`).
+- `position` table: one row per main-line position of each game for the first 24 plies,
+  keyed by FEN without move counters (`PositionRow.key`), so transpositions match; written
+  in `Database.save`, cascade-deleted with the game. `GameStore.sighting` is the only reader.
 - `docs/METHOD.md` is the in-app help (Help menu, ⌘?, the ? buttons): one `## ` section
   per `HelpTopic` case in `Features/Help/HelpView.swift`; a test checks every case has a
   section. Bundled as a resource through `project.yml`; edit the Markdown, not Swift.
