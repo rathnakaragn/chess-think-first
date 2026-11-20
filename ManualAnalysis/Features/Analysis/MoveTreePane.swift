@@ -59,6 +59,7 @@ struct MoveTreePane: View {
                     .help("\(u) line\(u == 1 ? "" : "s") end\(u == 1 ? "s" : "") without an evaluation — click to go to the next. Add an assessment or a word.")
             }
             Spacer()
+            HelpButton(topic: .revisits)
             Toggle(isOn: $model.hideFuture) {
                 Label(model.hideFuture ? "Next hidden" : "Hide next", systemImage: model.hideFuture ? "eye.slash" : "eye")
             }

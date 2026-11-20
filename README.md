@@ -168,6 +168,8 @@ reveal, judge, write the lesson, move on.
 - **Red lights** — your rules, distilled from lessons: a card in the Journal to add,
   edit and remove them, a "Before you play" card on the welcome screen, and the
   matching ones inside each game's Think tab.
+- **Help** (Help menu, ⌘?, or the ? beside a panel) — the method and every term in it,
+  from `docs/METHOD.md`, bundled with the app and readable on GitHub.
 - **Journal** — opens with the **goal line**: your worldchess rapid rating against
   Arena Grandmaster (2000 held for 50 games), change over 30 days, peak, and the streak
   once you are over the line. Then **Watch for today**, the two-minute read: your red lights,

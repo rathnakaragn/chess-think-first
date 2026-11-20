@@ -12,7 +12,7 @@ struct QueueView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.sectionSpacing) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Up next").font(.title2.weight(.semibold))
+                    HStack { Text("Up next").font(.title2.weight(.semibold)); HelpButton(topic: .upNext) }
                     Text(explainer).font(.callout).foregroundStyle(.secondary)
                         
                 }

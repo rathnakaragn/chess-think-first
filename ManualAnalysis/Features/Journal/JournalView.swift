@@ -150,6 +150,7 @@ struct JournalView: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline) {
                 Label("Goal: Arena Grandmaster", systemImage: "trophy").font(.headline)
+                HelpButton(topic: .journal)
                 Spacer()
                 Text("\(AppConfig.goalRating) held for \(AppConfig.goalGames) rapid games on worldchess.com")
                     .font(.caption).foregroundStyle(.tertiary)
@@ -366,6 +367,7 @@ struct JournalView: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Label("Lines", systemImage: "arrow.triangle.branch").font(.headline)
+                HelpButton(topic: .lines)
                 Spacer()
                 Picker("", selection: $linesColor) {
                     Text("As White").tag(PieceColor.white)

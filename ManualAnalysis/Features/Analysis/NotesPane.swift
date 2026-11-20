@@ -78,6 +78,7 @@ private struct ThinkForm: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
                 Text("Your move \((model.node.ply + 2) / 2)").font(.headline)
+                HelpButton(topic: .candidates)
                 Spacer()
                 Text(model.hideFuture && model.canForward ? "→ reveals what you played" : "")
                     .font(.caption).foregroundStyle(.secondary)
@@ -412,7 +413,7 @@ private struct GameForm: View {
 
     private var lessonSection: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Label("Lesson", systemImage: "lightbulb").font(.headline)
+            HStack { Label("Lesson", systemImage: "lightbulb").font(.headline); HelpButton(topic: .lesson) }
             MarkdownEditor(text: $model.lesson, placeholder: "One sentence you can apply next game…", minHeight: 40, autoGrow: true,
                            focusToken: model.lessonFocusToken)
                 .background(Theme.cardFill)
@@ -476,6 +477,7 @@ private struct GameForm: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Text("Questions").font(.headline)
+                HelpButton(topic: .questions)
                 Spacer()
                 TimelineView(.periodic(from: .now, by: 1)) { _ in
                     let secs = model.analysisSeconds

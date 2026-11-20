@@ -29,8 +29,29 @@ struct ManualAnalysisApp: App {
             }
         }
 
+        Window("Think First Help", id: "help") {
+            HelpView()
+        }
+        .defaultSize(width: 820, height: 600)
+        .commands { HelpCommands() }
+
         Settings {
             SettingsView(store: store, importer: importer)
+        }
+    }
+}
+
+/// Help menu: the method, ⌘?.
+struct HelpCommands: Commands {
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some Commands {
+        CommandGroup(replacing: .help) {
+            Button("Think First Help") {
+                HelpState.shared.selection = nil
+                openWindow(id: "help")
+            }
+            .keyboardShortcut("?", modifiers: .command)
         }
     }
 }

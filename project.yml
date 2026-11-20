@@ -27,6 +27,8 @@ targets:
     platform: macOS
     sources:
       - path: ManualAnalysis
+      - path: docs/METHOD.md
+        buildPhase: resources
     dependencies:
       - package: GRDB
     entitlements:

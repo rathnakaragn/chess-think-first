@@ -2,6 +2,7 @@
 
 ## 0.2.0 — 2026-11-19
 
+Help window (⌘?) with a ? beside each panel, from docs/METHOD.md.
 Journal shows the Arena Grandmaster goal line from your worldchess ratings.
 Journal opens with "Watch for today": red lights, top reason with trend, candidate
 rate with trend, weakest line, clock losses, next game.

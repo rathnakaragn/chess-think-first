@@ -112,6 +112,9 @@ edit → just ci (green) → git commit (feat:/fix:) → git push → [milestone
   (`DatabaseMigrator`; add a new `registerMigration` for every schema change, never edit
   an existing one — six so far: `v1`, `v2-candidates`, `v3-reviews`, `v4-timeclass`,
   `v5-questions-improvements`, `v6-redlights-aftercheck`, `v7-revisit`, `v8-revisit-date`, `v9-quality`, `v10-lines`).
+- `docs/METHOD.md` is the in-app help (Help menu, ⌘?, the ? buttons): one `## ` section
+  per `HelpTopic` case in `Features/Help/HelpView.swift`; a test checks every case has a
+  section. Bundled as a resource through `project.yml`; edit the Markdown, not Swift.
 - `Core/GameQuality.swift` is the engine-free "is this game worth analyzing" ranking
   for Up next: signals (`longThinks`, `materialSwings`, `termination`) computed once at
   import and stored on the game row; the score computed per queue build. Anything that

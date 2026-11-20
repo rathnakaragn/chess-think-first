@@ -426,6 +426,7 @@ struct StepStrip: View {
                 .help(step.detail)
             }
             Spacer()
+            HelpButton(topic: .steps)
             if model.status == .done {
                 Image(systemName: "checkmark.seal.fill").foregroundStyle(Theme.praise).help("Analyzed")
             } else if let step = model.currentStep {

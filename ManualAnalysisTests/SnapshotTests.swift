@@ -52,6 +52,8 @@ final class SnapshotTests: XCTestCase {
         store.addNow(GameImporter.parse(samplePGN, source: "pgn", myNames: ["me"]).games)
         let importer = ImportController(store: store)
         _ = try snapshot(SettingsView(store: store, importer: importer), size: CGSize(width: 600, height: 560), name: "settings")
+        HelpState.shared.selection = HelpTopic.candidates.rawValue
+        _ = try snapshot(HelpView(doc: HelpDoc(markdown: try String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("docs/METHOD.md"), encoding: .utf8))).frame(width: 820, height: 600), size: CGSize(width: 820, height: 600), name: "help")
         _ = try snapshot(WelcomeView(store: store, importer: importer, open: { _ in }).frame(width: 900, height: 700),
                          size: CGSize(width: 900, height: 700), name: "welcome")
         let library = LibraryModel()

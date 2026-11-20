@@ -751,4 +751,15 @@ final class AnalysisModelTests: XCTestCase {
         XCTAssertEqual(p.monthAgo, 1900, "the newest game at least 30 days old")
         XCTAssertEqual(p.streak, 3, "consecutive newest games at or above 2000")
     }
+
+    func testHelpDocCoversEveryTopic() throws {
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("docs/METHOD.md")
+        let doc = HelpDoc(markdown: try String(contentsOf: url, encoding: .utf8))
+        XCTAssertFalse(doc.intro.isEmpty)
+        for topic in HelpTopic.allCases {
+            XCTAssertNotNil(doc.section(for: topic), "docs/METHOD.md has no “## \(topic.rawValue)” section")
+            XCTAssertFalse(doc.section(for: topic)?.blocks.isEmpty ?? true, "\(topic.rawValue) is empty")
+        }
+        XCTAssertNotNil(HelpDoc.shared.section(for: .steps), "METHOD.md is bundled with the app")
+    }
 }
