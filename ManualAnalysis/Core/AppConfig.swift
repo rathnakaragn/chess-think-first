@@ -55,6 +55,12 @@ enum AppConfig {
         let t = UserDefaults.standard.string(forKey: gameTemplateKey) ?? ""
         return t.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? defaultGameTemplate : t
     }
+    /// The goal: FIDE Online Arena's Arena Grandmaster, earned on worldchess.com by holding
+    /// a rapid rating of 2000 for 50 consecutive games. Rating and games from FIDE's rules.
+    static let goalRating = 2000
+    static let goalGames = 50
+    static let goalSite = "worldchess.com"
+
     /// Check every site for new games when the app opens, at most once a day.
     static let autoRefreshKey = "autoRefreshDaily"
     static let lastAutoRefreshKey = "lastAutoRefresh"

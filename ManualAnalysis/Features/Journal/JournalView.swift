@@ -18,6 +18,7 @@ struct JournalView: View {
     @State private var linesMinGames = 5
     @State private var linesTick = 0      // forces the outline to rebuild after a prune
     @State private var watch: [WatchLine] = []
+    @State private var goal = GameStore.GoalProgress(games: 0, current: nil, peak: nil, monthAgo: nil, streak: 0, lastDate: nil)
 
     struct WatchLine: Identifiable {
         let id = UUID()
@@ -86,6 +87,7 @@ struct JournalView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.sectionSpacing) {
+                goalCard
                 watchCard
                 HStack(alignment: .top, spacing: 12) {
                     stat("Games", stats.games.formatted(), "in the library")
@@ -129,6 +131,7 @@ struct JournalView: View {
             openings = store.byOpening()
             reloadLines(color: linesColor)
             watch = buildWatch()
+            goal = store.goalProgress()
         }
     }
 
@@ -137,6 +140,48 @@ struct JournalView: View {
             Text(title).font(.caption).foregroundStyle(.secondary)
             Text(value).font(.title.weight(.semibold).monospacedDigit())
             Text(sub).font(.caption2).foregroundStyle(.tertiary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card()
+    }
+
+    /// The goal line: where your worldchess rapid rating stands against Arena Grandmaster.
+    private var goalCard: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline) {
+                Label("Goal: Arena Grandmaster", systemImage: "trophy").font(.headline)
+                Spacer()
+                Text("\(AppConfig.goalRating) held for \(AppConfig.goalGames) rapid games on worldchess.com")
+                    .font(.caption).foregroundStyle(.tertiary)
+            }
+            if let current = goal.current {
+                let fraction = min(1, Double(current) / Double(AppConfig.goalRating))
+                GeometryReader { geo in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(Theme.fill)
+                        Capsule().fill(current >= AppConfig.goalRating ? Theme.praise : Theme.accent).frame(width: max(6, geo.size.width * fraction))
+                    }
+                }
+                .frame(height: 8)
+                HStack(spacing: 14) {
+                    Text("\(current)").font(.title3.weight(.semibold).monospacedDigit())
+                    Text(current >= AppConfig.goalRating ? "\(goal.streak) of \(AppConfig.goalGames) games held" : "\(AppConfig.goalRating - current) to go")
+                        .font(.callout).foregroundStyle(current >= AppConfig.goalRating ? Theme.praise : .secondary)
+                    if let m = goal.monthAgo, m != current {
+                        Text("\(current > m ? "+" : "")\(current - m) in 30 days").font(.callout.monospacedDigit())
+                            .foregroundStyle(current > m ? Theme.praise : Theme.error)
+                    } else if goal.monthAgo != nil {
+                        Text("unchanged in 30 days").font(.callout).foregroundStyle(.secondary)
+                    }
+                    if let p = goal.peak { Text("peak \(p)").font(.callout.monospacedDigit()).foregroundStyle(.secondary) }
+                    Spacer()
+                    Text("\(goal.games.formatted()) rated games" + (goal.lastDate.map { ", last \($0.formatted(date: .abbreviated, time: .omitted))" } ?? ""))
+                        .font(.caption).foregroundStyle(.tertiary)
+                }
+            } else {
+                Text("Arena titles are earned on worldchess.com. Set your worldchess id in Profile and download your games; your rating from each game shows here.")
+                    .font(.callout).foregroundStyle(.secondary)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .card()

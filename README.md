@@ -168,7 +168,9 @@ reveal, judge, write the lesson, move on.
 - **Red lights** — your rules, distilled from lessons: a card in the Journal to add,
   edit and remove them, a "Before you play" card on the welcome screen, and the
   matching ones inside each game's Think tab.
-- **Journal** — opens with **Watch for today**, the two-minute read: your red lights,
+- **Journal** — opens with the **goal line**: your worldchess rapid rating against
+  Arena Grandmaster (2000 held for 50 games), change over 30 days, peak, and the streak
+  once you are over the line. Then **Watch for today**, the two-minute read: your red lights,
   the reason you give most this month against last month, your candidate hit rate and
   its trend, the weakest line in your repertoire (with a jump to Lines), games lost on
   the clock in 30 days, and the next game to analyze. Below it, across the games in focus: counts, candidate hit rate, mistakes with

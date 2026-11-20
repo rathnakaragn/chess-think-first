@@ -733,4 +733,22 @@ final class AnalysisModelTests: XCTestCase {
         XCTAssertTrue(store.tagCounts(from: Date().addingTimeInterval(86400)).isEmpty, "nothing in the future")
         XCTAssertEqual(store.candidateStats(from: Date(timeIntervalSince1970: 0)).scored, 0)
     }
+
+    func testGoalProgressFromWorldchessRatings() {
+        let store = makeStore()
+        XCTAssertNil(store.goalProgress().current, "no worldchess games: nothing to show")
+        func g(_ i: Int, elo: Int, daysAgo: Int) -> String {
+            let d = Calendar.current.date(byAdding: .day, value: -daysAgo, to: Date())!
+            let f = DateFormatter(); f.dateFormat = "yyyy.MM.dd"
+            return "[White \"me\"]\n[Black \"them\"]\n[WhiteElo \"\(elo)\"]\n[BlackElo \"1500\"]\n[Result \"1-0\"]\n[TimeControl \"600\"]\n[Date \"\(f.string(from: d))\"]\n[Link \"https://worldchess.com/g/\(i)\"]\n\n1. e4 e5 1-0"
+        }
+        let pgns = [g(1, elo: 1900, daysAgo: 40), g(2, elo: 2010, daysAgo: 20), g(3, elo: 2030, daysAgo: 1), g(4, elo: 2040, daysAgo: 0)]
+        store.addNow(GameImporter.parse(pgns.joined(separator: "\n\n"), source: "worldchess.com", myNames: ["me"]).games)
+        let p = store.goalProgress()
+        XCTAssertEqual(p.games, 4)
+        XCTAssertEqual(p.current, 2040)
+        XCTAssertEqual(p.peak, 2040)
+        XCTAssertEqual(p.monthAgo, 1900, "the newest game at least 30 days old")
+        XCTAssertEqual(p.streak, 3, "consecutive newest games at or above 2000")
+    }
 }

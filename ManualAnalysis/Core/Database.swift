@@ -40,6 +40,7 @@ struct GameSummary: Identifiable, Equatable, Hashable, Sendable {
 
     var opponent: String { myColor == .white ? black : white }
     var opponentElo: Int? { myColor == .white ? blackElo : whiteElo }
+    var myElo: Int? { myColor == .white ? whiteElo : blackElo }
     var timeClass: String? { ManualAnalysis.timeClass(fromControl: timeControl) }
 
     var outcome: ResultStyle {
