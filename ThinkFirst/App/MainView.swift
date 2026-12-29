@@ -253,12 +253,15 @@ struct WelcomeView: View {
                 Button {
                     open(next.id)
                 } label: {
+                    // The first three reasons fit the button; the rest are in the tooltip and in Up next.
                     Label(
-                        "Up next: vs \(next.game.opponent) (\(next.reasons.joined(separator: ", ")))",
+                        "Up next: vs \(next.game.opponent) — \(next.reasons.prefix(3).joined(separator: ", "))"
+                            + (next.reasons.count > 3 ? " +\(next.reasons.count - 3)" : ""),
                         systemImage: "arrow.right.circle")
                 }
                 .controlSize(.large)
                 .buttonStyle(.borderedProminent)
+                .help(next.reasons.joined(separator: " · "))
             }
 
             VStack(alignment: .leading, spacing: 8) {

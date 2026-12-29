@@ -188,7 +188,8 @@ struct JournalView: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title).font(.caption).foregroundStyle(.secondary)
             Text(value).font(.title.weight(.semibold).monospacedDigit())
-            Text(sub).font(.caption2).foregroundStyle(.tertiary)
+            // Two lines reserved, so a caption that wraps does not make its card taller than the rest.
+            Text(sub).font(.caption2).foregroundStyle(.tertiary).lineLimit(2, reservesSpace: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .card()

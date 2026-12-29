@@ -6,6 +6,8 @@ Play through shows its own panel (revisit mark and game notes); candidates, verd
 and reasons appear from Think and judge on.
 Reason groups follow the book: Material, Time, Quality of position, Thought process,
 Knowledge; the help names the same five.
+Welcome: the Up next button shows three reasons and no longer cuts off. Journal: the
+five stat cards are the same height. One Critical button (under the board), not two.
 
 ## 0.4.0 — 2026-12-29
 

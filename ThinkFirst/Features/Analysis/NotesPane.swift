@@ -203,14 +203,8 @@ private struct ThinkForm: View {
     /// it is a mistake, and why it went wrong.
     private func verdictBlock(title: String) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Label(title, systemImage: "checkmark.seal").font(.subheadline.weight(.medium))
-                Spacer()
-                Toggle(isOn: Binding(get: { model.critical }, set: { _ in model.toggleCritical() })) {
-                    Label("Critical", systemImage: "flag")
-                }
-                .toggleStyle(.button).controlSize(.small).tint(Theme.critical)
-            }
+            // The Critical flag lives under the board, next to the revisit mark (M), not here too.
+            Label(title, systemImage: "checkmark.seal").font(.subheadline.weight(.medium))
             if let was = model.currentMoveWasCandidate {
                 HStack(spacing: 6) {
                     Image(systemName: was ? "checkmark.circle.fill" : "xmark.circle")
