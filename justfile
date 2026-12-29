@@ -4,7 +4,7 @@ set dotenv-load := true
 # `just ci` is the pre-push gate: generate → build → test.
 
 dest := "platform=macOS,arch=arm64"
-app := "ManualAnalysis.app"
+app := "ThinkFirst.app"
 
 # list available recipes
 default:
@@ -13,39 +13,39 @@ default:
 # CI gate — run before every push (generate → build → tests)
 ci: generate build test
 
-# regenerate ManualAnalysis.xcodeproj from project.yml (run after adding files)
+# regenerate ThinkFirst.xcodeproj from project.yml (run after adding files)
 generate:
     xcodegen generate
 
 # build the Debug app (active architecture only)
 build:
-    xcodebuild -project ManualAnalysis.xcodeproj -scheme ManualAnalysis \
+    xcodebuild -project ThinkFirst.xcodeproj -scheme ThinkFirst \
       -destination '{{ dest }}' -allowProvisioningUpdates -quiet build
 
 # run the unit tests (ChessKit rules, PGN tree round-trips, game store)
 test:
-    xcodebuild -project ManualAnalysis.xcodeproj -scheme ManualAnalysis \
+    xcodebuild -project ThinkFirst.xcodeproj -scheme ThinkFirst \
       -destination '{{ dest }}' -quiet test \
-      -skip-testing:ManualAnalysisTests/SnapshotTests -skip-testing:ManualAnalysisTests/LiveSiteTests
+      -skip-testing:ThinkFirstTests/SnapshotTests -skip-testing:ThinkFirstTests/LiveSiteTests
 
 # the same tests against the App Store variant (APPSTORE: no worldchess.com)
 test-appstore:
-    xcodebuild -project ManualAnalysis.xcodeproj -scheme ManualAnalysis \
+    xcodebuild -project ThinkFirst.xcodeproj -scheme ThinkFirst \
       -destination '{{ dest }}' -quiet test STORE_FLAGS=APPSTORE \
-      -skip-testing:ManualAnalysisTests/SnapshotTests -skip-testing:ManualAnalysisTests/LiveSiteTests
+      -skip-testing:ThinkFirstTests/SnapshotTests -skip-testing:ThinkFirstTests/LiveSiteTests
 
 # render the screens to PNGs (see CLAUDE.md "Seeing the UI"); prints the file paths
 snapshots:
-    xcodebuild -project ManualAnalysis.xcodeproj -scheme ManualAnalysis \
-      -destination '{{ dest }}' test -only-testing:ManualAnalysisTests/SnapshotTests 2>&1 | grep -E "SNAPSHOT|error:|TEST (SUCCEEDED|FAILED)"
+    xcodebuild -project ThinkFirst.xcodeproj -scheme ThinkFirst \
+      -destination '{{ dest }}' test -only-testing:ThinkFirstTests/SnapshotTests 2>&1 | grep -E "SNAPSHOT|error:|TEST (SUCCEEDED|FAILED)"
 
 # build and launch the app
 run: build
-    open "$(find ~/Library/Developer/Xcode/DerivedData/ManualAnalysis-*/Build/Products/Debug -maxdepth 1 -name {{ app }} | head -1)"
+    open "$(find ~/Library/Developer/Xcode/DerivedData/ThinkFirst-*/Build/Products/Debug -maxdepth 1 -name {{ app }} | head -1)"
 
 # Release build into ./dist
 release: generate
-    xcodebuild -project ManualAnalysis.xcodeproj -scheme ManualAnalysis -configuration Release \
+    xcodebuild -project ThinkFirst.xcodeproj -scheme ThinkFirst -configuration Release \
       -destination '{{ dest }}' -allowProvisioningUpdates -quiet \
       CONFIGURATION_BUILD_DIR="$(pwd)/dist" build
     @echo "→ dist/{{ app }}"
@@ -56,14 +56,14 @@ release: generate
 asc_key_id := env_var_or_default("ASC_KEY_ID", "")
 asc_issuer := env_var_or_default("ASC_ISSUER_ID", "")
 asc_key := env_var_or_default("ASC_KEY_PATH", "")
-archive := "/tmp/ManualAnalysis.xcarchive"
-devid_dir := "/tmp/ManualAnalysis-devid"
+archive := "/tmp/ThinkFirst.xcarchive"
+devid_dir := "/tmp/ThinkFirst-devid"
 
 # Release archive (universal), e.g. `just archive 1`
 archive build_number: generate
     rm -rf {{ archive }}
     xcodebuild archive \
-      -project ManualAnalysis.xcodeproj -scheme ManualAnalysis \
+      -project ThinkFirst.xcodeproj -scheme ThinkFirst \
       -destination 'generic/platform=macOS' \
       -archivePath {{ archive }} \
       -allowProvisioningUpdates \
@@ -71,7 +71,7 @@ archive build_number: generate
       -quiet
 
 # Developer ID build for direct download: export, notarize, staple, DMG, notarize
-# and staple that too → dist/ManualAnalysis-<version>-<build>.dmg (Gatekeeper-clean).
+# and staple that too → dist/ThinkFirst-<version>-<build>.dmg (Gatekeeper-clean).
 notarize build_number: (archive build_number)
     rm -rf {{ devid_dir }} && mkdir -p {{ devid_dir }} dist
     xcodebuild -exportArchive \
@@ -85,23 +85,23 @@ notarize build_number: (archive build_number)
       --key-id {{ asc_key_id }} --issuer {{ asc_issuer }} --wait
     xcrun stapler staple {{ devid_dir }}/{{ app }}
     just dmg-from {{ devid_dir }}/{{ app }} {{ build_number }}
-    xcrun notarytool submit "$(ls -t dist/ManualAnalysis-*-{{ build_number }}.dmg | head -1)" --key {{ asc_key }} --key-id {{ asc_key_id }} --issuer {{ asc_issuer }} --wait
-    xcrun stapler staple "$(ls -t dist/ManualAnalysis-*-{{ build_number }}.dmg | head -1)"
+    xcrun notarytool submit "$(ls -t dist/ThinkFirst-*-{{ build_number }}.dmg | head -1)" --key {{ asc_key }} --key-id {{ asc_key_id }} --issuer {{ asc_issuer }} --wait
+    xcrun stapler staple "$(ls -t dist/ThinkFirst-*-{{ build_number }}.dmg | head -1)"
     # The DMG itself carries no code signature (the Developer ID identity is cloud-managed by
     # Xcode); Gatekeeper judges the app inside, which is signed, notarized and stapled.
-    mnt="$(hdiutil attach -nobrowse -readonly "$(ls -t dist/ManualAnalysis-*-{{ build_number }}.dmg | head -1)" | grep -o '/Volumes/.*' | head -1)"; \
+    mnt="$(hdiutil attach -nobrowse -readonly "$(ls -t dist/ThinkFirst-*-{{ build_number }}.dmg | head -1)" | grep -o '/Volumes/.*' | head -1)"; \
     spctl -a -vv -t exec "$mnt/{{ app }}" 2>&1 | tail -2; hdiutil detach "$mnt" -quiet
 
 # ---- Mac App Store ----
-appstore_dir := "/tmp/ManualAnalysis-appstore"
+appstore_dir := "/tmp/ThinkFirst-appstore"
 
 # Needs the same .env keys as `notarize`; Xcode creates the Apple Distribution
 # certificate and the provisioning profile on first use. Nothing is uploaded.
-# Mac App Store build (without worldchess.com): signed .pkg → /tmp/ManualAnalysis-appstore
+# Mac App Store build (without worldchess.com): signed .pkg → /tmp/ThinkFirst-appstore
 appstore build_number: generate
     rm -rf {{ archive }} {{ appstore_dir }} && mkdir -p {{ appstore_dir }}
     xcodebuild archive \
-      -project ManualAnalysis.xcodeproj -scheme ManualAnalysis \
+      -project ThinkFirst.xcodeproj -scheme ThinkFirst \
       -destination 'generic/platform=macOS' \
       -archivePath {{ archive }} \
       -allowProvisioningUpdates \
@@ -128,12 +128,12 @@ appstore-upload:
     xcrun altool --upload-app -f "$(ls {{ appstore_dir }}/*.pkg | head -1)" -t macos \
       --apiKey {{ asc_key_id }} --apiIssuer {{ asc_issuer }}
 
-# Wrap an .app in a DMG with an Applications shortcut → dist/ManualAnalysis-<version>-<build>.dmg
+# Wrap an .app in a DMG with an Applications shortcut → dist/ThinkFirst-<version>-<build>.dmg
 dmg-from app_path build_number:
     rm -rf {{ devid_dir }}/dmg && mkdir -p {{ devid_dir }}/dmg dist
     cp -R "{{ app_path }}" {{ devid_dir }}/dmg/ && ln -s /Applications {{ devid_dir }}/dmg/Applications
     version="$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "{{ app_path }}/Contents/Info.plist")"; \
-    dmg="dist/ManualAnalysis-$version-{{ build_number }}.dmg"; rm -f "$dmg"; \
+    dmg="dist/ThinkFirst-$version-{{ build_number }}.dmg"; rm -f "$dmg"; \
     hdiutil create -volname "Think First" -srcfolder {{ devid_dir }}/dmg -ov -format UDZO "$dmg" -quiet; \
     echo "→ $dmg"
 

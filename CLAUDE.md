@@ -1,10 +1,13 @@
-# ManualAnalysis macOS — project conventions
+# Think First (macOS) — project conventions
 
 The app is called **Think First** to users (`CFBundleDisplayName`, window title, About);
 the App Store name is **Chess Think First** (decided 2026-11-19). The GitHub repository
 is `rathnakaragn/chess-think-first` (renamed 2026-12-29 to match the App Store name). The
-module, target, bundle id and the local folder keep the name ManualAnalysis — do not
-rename those: the bundle id is where the library lives.
+module, target, scheme and source folder are `ThinkFirst` (renamed from ManualAnalysis
+2026-12-29). Three things keep the old name and must not be renamed, because the library
+lives under them: the bundle id `com.cybersecify.manualanalysis`, the data folder
+`Application Support/ManualAnalysis/` (`GameStore.swift`) and the log subsystem. The
+local checkout folder may still be called ManualAnalysis; git does not care.
 
 Native SwiftUI macOS app (universal, macOS 14+) for analyzing your own chess games
 **by hand**: no engine, no coach, no evaluations of any kind. The point of the app is to
@@ -91,7 +94,7 @@ edit → just ci (green) → git commit (feat:/fix:) → git push → [milestone
   without `just ci` green.
 - The `.xcodeproj` is gitignored and generated from `project.yml`; run `just generate`
   after adding or removing source files.
-- Tests (`ManualAnalysisTests`): ChessKit rules (perft, SAN), PGN tree parse/write
+- Tests (`ThinkFirstTests`): ChessKit rules (perft, SAN), PGN tree parse/write
   round-trips, FEN export, tree editing, parse throughput, the SQLite store (round-trip,
   dedup, Journal queries, FTS search, cascade delete), the analysis model (navigation,
   variations, annotations, candidates, improvements, review, steps, timer), site
@@ -104,7 +107,7 @@ edit → just ci (green) → git commit (feat:/fix:) → git push → [milestone
 
 ## Project facts
 
-- `ManualAnalysis/Chess/ChessKit.swift` must stay byte-identical to
+- `ThinkFirst/Chess/ChessKit.swift` must stay byte-identical to
   `../ChessAnalysis/ChessAnalysis/Chess/ChessKit.swift` (and the iOS copy). Anything this
   app needs on top goes in `ChessKit+FEN.swift`.
 - Storage: SQLite through GRDB (SPM, `project.yml` `packages:`), one file at
@@ -155,7 +158,7 @@ edit → just ci (green) → git commit (feat:/fix:) → git push → [milestone
   worldchess must go through those two; `just test-appstore` tests the variant.
   `docs/APP_STORE.md` holds the listing answers and the reviewer notes;
   `docs/PRIVACY.md` is the privacy policy the listing links to;
-  `ManualAnalysis/PrivacyInfo.xcprivacy` is the privacy manifest (UserDefaults only).
+  `ThinkFirst/PrivacyInfo.xcprivacy` is the privacy manifest (UserDefaults only).
 - `docs/ACKNOWLEDGEMENTS.md` (piece set, GRDB) is bundled and shown in Settings → About;
   add a section there when a dependency or an asset with a licence is added.
 - `Core/SampleGame.swift` is a public-domain game offered on the welcome screen only

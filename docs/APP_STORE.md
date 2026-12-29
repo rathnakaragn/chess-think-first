@@ -10,7 +10,7 @@ recipes: `just appstore <build>`, `just appstore-validate`, `just appstore-uploa
    at this step; if it is taken, pick another here and update `CLAUDE.md` / `README.md`.
 2. `.env` holds `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_PATH` (the same key as
    notarization; it needs the App Manager role to upload).
-3. `just appstore <build>` → a signed `.pkg` in `/tmp/ManualAnalysis-appstore`. The
+3. `just appstore <build>` → a signed `.pkg` in `/tmp/ThinkFirst-appstore`. The
    build number must be higher than any uploaded before.
 4. `just appstore-validate`, then `just appstore-upload`.
 

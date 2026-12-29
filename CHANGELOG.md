@@ -10,6 +10,8 @@ Acknowledgements in Settings → About: the piece set (Colin M.L. Burnett, BSD) 
 GRDB.swift (MIT), with the licence texts bundled.
 "Try a sample game" on the welcome screen while the library is empty.
 Pre-commit hooks and swift-format config. GitHub repository renamed chess-think-first.
+Code names renamed from ManualAnalysis to ThinkFirst (source folder, target, module,
+scheme, .app and DMG names). The bundle id and the data folder are unchanged.
 
 ## 0.3.0 — 2026-11-20
 

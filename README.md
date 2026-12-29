@@ -1,8 +1,8 @@
 # Think First (macOS)
 
 Display name **Think First**; App Store name **Chess Think First**; GitHub repository
-`chess-think-first`. The code module and bundle id remain `ManualAnalysis` /
-`com.cybersecify.manualanalysis`.
+`chess-think-first`; code module and target `ThinkFirst`. The bundle id remains
+`com.cybersecify.manualanalysis`, because the library lives under it.
 
 **Objective: improve the owner's critical thinking in chess.** Everything in the app is
 judged by that: does it make you decide, or does it decide for you?
@@ -23,19 +23,19 @@ Requires Xcode 16+, [XcodeGen](https://github.com/yonaskolb/XcodeGen) and
 file is generated:
 
 ```sh
-just generate      # project.yml → ManualAnalysis.xcodeproj
+just generate      # project.yml → ThinkFirst.xcodeproj
 just run           # build the Debug app and launch it
 just ci            # generate → build → test (pre-push gate)
-just release       # Release build into ./dist/ManualAnalysis.app
-just notarize 1    # Developer ID build, notarized, as dist/ManualAnalysis-<ver>-1.dmg — installs anywhere
+just release       # Release build into ./dist/ThinkFirst.app
+just notarize 1    # Developer ID build, notarized, as dist/ThinkFirst-<ver>-1.dmg — installs anywhere
 just dmg 1         # quick DMG of a Release build (this Mac only; elsewhere right-click → Open)
-just appstore 1    # Mac App Store build (no worldchess.com): signed .pkg in /tmp/ManualAnalysis-appstore
+just appstore 1    # Mac App Store build (no worldchess.com): signed .pkg in /tmp/ThinkFirst-appstore
 ```
 
 Submitting to the Mac App Store is described in [docs/APP_STORE.md](docs/APP_STORE.md);
 the privacy policy is [docs/PRIVACY.md](docs/PRIVACY.md).
 
-or `open ManualAnalysis.xcodeproj` after generating.
+or `open ThinkFirst.xcodeproj` after generating.
 
 ## What's in the window
 
@@ -207,7 +207,7 @@ equivalents (⌘1…⌘6 set a verdict, ⌘0 clears it).
 ## Layout
 
 ```
-ManualAnalysis/
+ThinkFirst/
 ├── App/            entry (Window + Settings scenes, Finder-open handling), Game menu, main split view + welcome
 ├── Core/           AppConfig (settings keys), StoredGame (a game + your notes), Database (SQLite schema,
 │                   GRDB records), GameStore (summaries in memory, trees on demand, Journal queries),
