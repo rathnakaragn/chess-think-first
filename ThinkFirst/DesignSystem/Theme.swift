@@ -23,6 +23,10 @@ enum Theme {
         return pct >= 55 ? praise : pct < 45 ? error : .primary
     }
 
+    /// The widest a paragraph of explanation runs (about 90 characters at callout size);
+    /// past that the eye loses the start of the next line.
+    static let proseWidth: CGFloat = 640
+
     static let cardRadius: CGFloat = 10
     static let sectionSpacing: CGFloat = 16
 }
@@ -83,6 +87,8 @@ struct CardBackground: ViewModifier {
 
 extension View {
     func card() -> some View { modifier(CardBackground()) }
+    /// Keeps a paragraph to a readable line length, left-aligned in whatever is wider.
+    func prose() -> some View { frame(maxWidth: Theme.proseWidth, alignment: .leading) }
 }
 
 /// Small colored capsule.

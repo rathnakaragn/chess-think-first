@@ -20,7 +20,7 @@ The same idea appears three times in the app. The move list is the tree of one g
 
 ## Candidates
 
-The moves you seriously consider before choosing one. Two or three is normal; one is the problem. Most mistakes at club level are not miscalculation but a move never considered. You type candidates before each of your moves is revealed; afterwards the Journal counts how often the move you played was among them. A low rate means you play faster than you think. A high rate with bad results means the trouble is in choosing between candidates, not finding them.
+The moves you seriously consider before choosing one. Two or three is normal; one is the problem. Most mistakes at club level are not miscalculation but a move never considered. You list candidates before each of your moves is revealed, by turning on “Add from board” and playing them on the board; afterwards the Journal counts how often the move you played was among them. A low rate means you play faster than you think. A high rate with bad results means the trouble is in choosing between candidates, not finding them.
 
 ## Critical moments
 
@@ -40,7 +40,7 @@ Candidates and assessment come before the reveal, the verdict after, so the move
 
 ## Improvement and reasons
 
-A move is not a mistake until you have found something better. The **improvement** is the better move with a sentence on why. If you cannot find one, the move stays unjudged, which is an honest result too.
+A move is not a mistake until you have found something better; until then its badge under the board reads “no better move yet”. The **improvement** is the better move with a sentence on why. If you cannot find one, the move stays unjudged, which is an honest result too.
 
 The **reason** is why you did not play it. The first three groups are the book's dimensions of the game: material (a missed threat, a missed tactic, a miscount), time (a wasted tempo) and quality of position (wrong plan, piece activity, pawn structure, king safety). The other two are about you: thought process (rushed, overthought, stopped calculating too early, autopilot, time pressure, overconfidence) and knowledge (an opening line or an endgame technique you did not know). The improvement fixes one game; the reason reveals the pattern.
 

@@ -13,7 +13,7 @@ struct QueueView: View {
             VStack(alignment: .leading, spacing: Theme.sectionSpacing) {
                 VStack(alignment: .leading, spacing: 4) {
                     HStack { Text("Up next").font(.title2.weight(.semibold)); HelpButton(topic: .upNext) }
-                    Text(explainer).font(.callout).foregroundStyle(.secondary)
+                    Text(explainer).font(.callout).foregroundStyle(.secondary).prose()
                     // What the chip colours mean; `chipColor` below decides which reason gets which.
                     FlowLayout(spacing: 14, lineSpacing: 4) {
                         legend(Theme.error, "comes first")

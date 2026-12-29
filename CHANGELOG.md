@@ -21,6 +21,9 @@ Welcome: one main button. With an empty library it is “Get my recent games” 
 50 from each account); with games it is the review or Up next button, now above the
 import card. Each account row has one Download menu instead of two buttons. Settings:
 the account name fields have a border so they read as fields.
+An error verdict with no improvement shows as “Mistake · no better move yet” in grey
+under the board. Help: candidates are played on the board, not typed. Explanatory
+paragraphs in the Journal and Up next stop at a readable width.
 
 ## 0.4.0 — 2026-12-29
 

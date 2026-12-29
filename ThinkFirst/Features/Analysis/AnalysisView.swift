@@ -323,7 +323,7 @@ struct AnalysisView: View {
                     Text("Starting position").font(.title3.weight(.semibold))
                 } else {
                     Text(model.node.label(withNumber: true)).font(.title3.weight(.semibold))
-                    if let v = model.verdict { Chip(text: v.label, color: v.color) }
+                    VerdictChip(model: model)
                     if model.critical { Chip(text: "critical", color: Theme.critical) }
                     if model.revisit { Chip(text: "revisit", color: Theme.accent) }
                     if model.inVariation { Chip(text: "variation", color: .secondary) }
@@ -386,6 +386,23 @@ struct AnalysisView: View {
     }
 }
 
+/// The verdict badge for the current move. An error verdict is a claim until a better move
+/// backs it, so without an improvement it says so, in grey.
+struct VerdictChip: View {
+    let model: AnalysisModel
+
+    var body: some View {
+        if let v = model.verdict {
+            if v.isError, model.improvement == nil {
+                Chip(text: "\(v.label) · no better move yet", color: .secondary)
+                    .help("A move is only a mistake if a better one existed. Find it under “Better was”.")
+            } else {
+                Chip(text: v.label, color: v.color)
+            }
+        }
+    }
+}
+
 /// The note on the current position, large, beside the board (⌘⇧N). ⌘← ⌘→ step
 /// the board without leaving the text; Esc or Done returns to the move list.
 struct LargeNoteView: View {
@@ -412,7 +429,7 @@ struct LargeNoteView: View {
                 .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.hairline, lineWidth: 1))
             if !model.atRoot {
                 HStack(spacing: 8) {
-                    if let v = model.verdict { Chip(text: v.label, color: v.color) }
+                    VerdictChip(model: model)
                     if model.critical { Chip(text: "critical", color: Theme.critical) }
                     Text(model.candidates.isEmpty ? "" : "candidates: " + model.candidates.map(\.san).joined(separator: ", "))
                         .font(.caption).foregroundStyle(.secondary)

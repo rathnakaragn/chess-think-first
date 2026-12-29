@@ -246,7 +246,7 @@ struct JournalView: View {
                 Text(
                     "Arena titles are earned on worldchess.com. Set your worldchess id in Profile and download your games; your rating from each game shows here."
                 )
-                .font(.callout).foregroundStyle(.secondary)
+                .font(.callout).foregroundStyle(.secondary).prose()
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -263,7 +263,7 @@ struct JournalView: View {
             ForEach(watch) { line in
                 HStack(alignment: .top, spacing: 8) {
                     Image(systemName: line.symbol).foregroundStyle(line.color).frame(width: 18).padding(.top, 2)
-                    Text(line.text).font(.callout)
+                    Text(line.text).font(.callout).prose()
                     Spacer()
                     if let a = line.action, let label = line.actionLabel {
                         Button(label, action: a).controlSize(.small)
@@ -281,7 +281,7 @@ struct JournalView: View {
             Text(
                 "Rules distilled from your lessons. Read them before you play; the ones tied to an opening also show when you open a game in it."
             )
-            .font(.caption).foregroundStyle(.secondary)
+            .font(.caption).foregroundStyle(.secondary).prose()
             ForEach(store.redLights) { r in
                 HStack(alignment: .top, spacing: 8) {
                     Image(systemName: "octagon.fill").foregroundStyle(Theme.error).font(.caption).padding(.top, 3)
@@ -444,7 +444,7 @@ struct JournalView: View {
                 Text(
                     "Score counts a draw as half, and is coloured from \(Theme.scoreSampleMin) games on: green at 55% or more, red under 45%. Mistakes are your own ? and ?? verdicts on your moves; the reason is the tag you gave most often in that opening."
                 )
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.caption).foregroundStyle(.secondary).prose()
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
