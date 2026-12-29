@@ -11,6 +11,10 @@ five stat cards are the same height. One Critical button (under the board), not 
 Captions and hints use the secondary text colour instead of the paler tertiary one;
 the shortcut line under the board is a size larger. The board sits directly between
 the two player bars; spare height goes below the caption.
+The buttons under the board show their names when there is room (Next decision, Main
+line, Alternative, Critical, Revisit) and all have VoiceOver names; the two variation
+buttons appear only where they apply. Up next rows list every reason, wrapped, instead
+of four and a hover.
 
 ## 0.4.0 — 2026-12-29
 

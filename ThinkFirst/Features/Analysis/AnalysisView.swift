@@ -255,8 +255,23 @@ struct AnalysisView: View {
         .help("Progress through the game; ⌥→ jumps to your next decision, space plays through")
     }
 
+    /// How much of the row under the board is spelled out. The row picks the fullest one that fits.
+    private enum ControlLabels { case all, main, none }
+
     private var controls: some View {
-        HStack(spacing: 6) {
+        ViewThatFits(in: .horizontal) {
+            controlRow(.all)
+            controlRow(.main)
+            controlRow(.none)
+        }
+        .buttonStyle(.bordered)
+        .controlSize(.small)
+        .frame(maxWidth: 780)
+    }
+
+    private func controlRow(_ labels: ControlLabels) -> some View {
+        let alternatives = (model.node.parent.flatMap { model.tree[$0]?.children.count } ?? 0) >= 2
+        return HStack(spacing: 6) {
             stepButton("backward.end.fill", "First move (↑)") { model.toStart() }.disabled(!model.canBack)
             stepButton("chevron.left", "Previous move (←)") { model.back() }.disabled(!model.canBack)
             stepButton("chevron.right", "Next move (→)") { model.forward() }.disabled(!model.canForward)
@@ -264,32 +279,41 @@ struct AnalysisView: View {
             stepButton(model.autoplay ? "pause.fill" : "play.fill", model.autoplay ? "Pause (space)" : "Play through (space)") { model.toggleAutoplay() }
                 .disabled(!model.canForward && !model.autoplay)
             Divider().frame(height: 18)
-            Button { model.nextDecision() } label: {
-                Label("Next decision", systemImage: "figure.walk.motion").labelStyle(.titleAndIcon)
+            controlButton("Next decision", "figure.walk.motion", text: labels != .none,
+                          help: "Your next move, revealing the opponent's reply in passing (⌥→)") { model.nextDecision() }
+                .disabled(!model.canForward)
+            // The two variation buttons appear only where they do something.
+            if model.inVariation || alternatives { Divider().frame(height: 18) }
+            if model.inVariation {
+                controlButton("Main line", "arrow.uturn.backward", text: labels == .all, help: "Back to the main line (Esc)") { model.exitVariation() }
             }
-            .help("Your next move, revealing the opponent's reply in passing (⌥→)")
-            .disabled(!model.canForward)
-            Divider().frame(height: 18)
-            stepButton("arrow.uturn.backward", "Back to the main line (Esc)") { model.exitVariation() }.disabled(!model.inVariation)
-            stepButton("arrow.triangle.branch", "Next alternative at this point (V)") { model.nextVariation() }
-                .disabled((model.node.parent.flatMap { model.tree[$0]?.children.count } ?? 0) < 2)
-            Spacer()
-            Button { model.toggleCritical() } label: {
-                Label("Critical", systemImage: model.critical ? "flag.fill" : "flag").labelStyle(.titleAndIcon)
+            if alternatives {
+                controlButton("Alternative", "arrow.triangle.branch", text: labels == .all, help: "Next alternative at this point (V)") { model.nextVariation() }
             }
-            .tint(Theme.critical)
-            .disabled(model.atRoot)
-            .help("Flag this position as a critical moment (M)")
-            Button { model.toggleRevisit() } label: {
-                Image(systemName: model.revisit ? "bookmark.fill" : "bookmark").frame(width: 18)
-            }
-            .tint(Theme.accent)
-            .disabled(model.atRoot)
-            .help("Come back to this later (R)")
+            Spacer(minLength: 0)
+            controlButton("Critical", model.critical ? "flag.fill" : "flag", text: labels != .none,
+                          help: "Flag this position as a critical moment (M)") { model.toggleCritical() }
+                .tint(Theme.critical)
+                .disabled(model.atRoot)
+            controlButton("Revisit", model.revisit ? "bookmark.fill" : "bookmark", text: labels == .all,
+                          help: "Come back to this later (R)") { model.toggleRevisit() }
+                .tint(Theme.accent)
+                .disabled(model.atRoot)
         }
-        .buttonStyle(.bordered)
-        .controlSize(.small)
-        .frame(maxWidth: 780)
+    }
+
+    /// A button under the board: icon and words when there is room, the icon alone when not.
+    /// Either way it has a tooltip and a name for VoiceOver.
+    private func controlButton(_ title: String, _ symbol: String, text: Bool, help: String, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            if text {
+                Label(title, systemImage: symbol).labelStyle(.titleAndIcon).lineLimit(1)
+            } else {
+                Image(systemName: symbol).frame(width: 18)
+            }
+        }
+        .help(help)
+        .accessibilityLabel(title)
     }
 
     private var caption: some View {
@@ -358,6 +382,7 @@ struct AnalysisView: View {
     private func stepButton(_ symbol: String, _ help: String, _ action: @escaping () -> Void) -> some View {
         Button(action: action) { Image(systemName: symbol).frame(width: 18) }
             .help(help)
+            .accessibilityLabel(help)
     }
 }
 

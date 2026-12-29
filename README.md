@@ -162,7 +162,7 @@ reveal, judge, write the lesson, move on.
   and draws; decided on the board rather than on the clock (Termination tag); 25–60
   moves; an opponent within reach; where your clock went (main-line moves that took a
   minute or more, from the `[%clk]` tags); whether the material lead changed hands; the
-  openings you play most; recent play. Each row shows its reasons; hover for all of them.
+  openings you play most; recent play. Each row lists all of its reasons.
   The per-game signals are computed at import and stored (`longThinks`,
   `materialSwings`, `termination`), the score when the queue is built.
 - **Red lights** — your rules, distilled from lessons: a card in the Journal to add,

@@ -35,13 +35,13 @@ struct QueueView: View {
                                     Text([e.game.siteLabel, e.game.opening, formatTimeControl(e.game.timeControl),
                                           e.game.date?.formatted(date: .abbreviated, time: .omitted)].compactMap { $0 }.joined(separator: " · "))
                                         .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                                    // Every reason, wrapping onto more lines when needed: nothing is behind a hover.
+                                    FlowLayout(spacing: 4, lineSpacing: 4) {
+                                        ForEach(e.reasons, id: \.self) { r in Chip(text: r, color: chipColor(r)) }
+                                    }
+                                    .padding(.top, 2)
                                 }
-                                Spacer()
-                                HStack(spacing: 4) {
-                                    ForEach(e.reasons.prefix(4), id: \.self) { r in Chip(text: r, color: chipColor(r)) }
-                                    if e.reasons.count > 4 { Text("+\(e.reasons.count - 4)").font(.caption2).foregroundStyle(.secondary) }
-                                }
-                                .help(e.reasons.joined(separator: " · "))
+                                Spacer(minLength: 0)
                                 Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
                             }
                             .padding(.vertical, 8)
@@ -62,7 +62,7 @@ struct QueueView: View {
     }
 
     private var explainer: String {
-        "Spaced reviews first, then second passes, then games ranked by what is likely to teach you something, judged without an engine: decided on the board rather than on the clock, 25–60 moves, an opponent within reach, where you spent time thinking, where material swung, in the openings you play most, played recently. Losses first. Hover a row for every reason."
+        "Spaced reviews first, then second passes, then games ranked by what is likely to teach you something, judged without an engine: decided on the board rather than on the clock, 25–60 moves, an opponent within reach, where you spent time thinking, where material swung, in the openings you play most, played recently. Losses first. Each row lists all of its reasons."
     }
 
     private func chipColor(_ reason: String) -> Color {
