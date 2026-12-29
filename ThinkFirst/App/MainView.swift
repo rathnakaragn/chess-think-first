@@ -173,7 +173,7 @@ struct WelcomeView: View {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 8) {
                     Text("Your rapid games").font(.headline)
-                    Text("other time controls are left out").font(.caption).foregroundStyle(.tertiary)
+                    Text("other time controls are left out").font(.caption).foregroundStyle(.secondary)
                 }
                 siteRow(.chesscom, $chesscomUser, prompt: "chess.com username")
                 siteRow(.lichess, $lichessUser, prompt: "lichess username")
@@ -201,7 +201,7 @@ struct WelcomeView: View {
                     } label: {
                         Label("Paste PGN", systemImage: "doc.on.clipboard")
                     }
-                    Text("or drop PGN files on the sidebar").font(.caption).foregroundStyle(.tertiary)
+                    Text("or drop PGN files on the sidebar").font(.caption).foregroundStyle(.secondary)
                 }
                 .disabled(importer.busy)
                 .padding(.top, 4)
@@ -213,7 +213,7 @@ struct WelcomeView: View {
                             Label("Try a sample game", systemImage: "play.circle")
                         }
                         Text("no games to hand? Morphy's Opera Game, 1858 — delete it once yours are in").font(.caption)
-                            .foregroundStyle(.tertiary)
+                            .foregroundStyle(.secondary)
                     }
                     .disabled(importer.busy)
                 }
@@ -280,7 +280,7 @@ struct WelcomeView: View {
             Text(
                 "On the board: → reveals the next move · ⌥→ jumps to your next move · space plays through · Return writes a note"
             )
-            .font(.caption).foregroundStyle(.tertiary)
+            .font(.caption).foregroundStyle(.secondary)
         }
         .padding(32)
         .frame(maxWidth: 720, maxHeight: .infinity, alignment: .topLeading)

@@ -8,6 +8,9 @@ Reason groups follow the book: Material, Time, Quality of position, Thought proc
 Knowledge; the help names the same five.
 Welcome: the Up next button shows three reasons and no longer cuts off. Journal: the
 five stat cards are the same height. One Critical button (under the board), not two.
+Captions and hints use the secondary text colour instead of the paler tertiary one;
+the shortcut line under the board is a size larger. The board sits directly between
+the two player bars; spare height goes below the caption.
 
 ## 0.4.0 — 2026-12-29
 

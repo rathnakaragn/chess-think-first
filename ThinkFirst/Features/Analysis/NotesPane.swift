@@ -214,7 +214,7 @@ private struct ThinkForm: View {
                     Text(was ? "Among them." : "Not among them.").font(.caption).foregroundStyle(was ? Theme.praise : Theme.critical)
                 }
             } else if model.currentIsMyMove {
-                Text("No candidates were listed before this move.").font(.caption).foregroundStyle(.tertiary)
+                Text("No candidates were listed before this move.").font(.caption).foregroundStyle(.secondary)
             }
             HStack(spacing: 4) {
                 ForEach(MoveVerdict.ordered) { v in
@@ -239,7 +239,7 @@ private struct ThinkForm: View {
                 Text("Why did it go wrong?").font(.caption).foregroundStyle(.secondary).padding(.top, 4)
                 ForEach(MistakeTag.Group.allCases, id: \.self) { group in
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(group.rawValue).font(.caption2.weight(.semibold)).foregroundStyle(.tertiary)
+                        Text(group.rawValue).font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
                         FlowLayout(spacing: 4, lineSpacing: 4) {
                             ForEach(MistakeTag.tags(in: group)) { tag in
                                 let on = model.tags.contains(tag)
@@ -557,7 +557,7 @@ private struct GameForm: View {
                     .disabled(newQuestion.trimmingCharacters(in: .whitespaces).isEmpty || model.questions.count >= 3)
             }
             if model.questions.count >= 3 {
-                Text("Three is plenty for one game. Answer these before asking more.").font(.caption2).foregroundStyle(.tertiary)
+                Text("Three is plenty for one game. Answer these before asking more.").font(.caption2).foregroundStyle(.secondary)
             }
         }
     }
@@ -568,7 +568,7 @@ private struct GameForm: View {
             Text("Out of the opening, a commitment you cannot take back, into the endgame: give an assessment there.")
                 .font(.caption).foregroundStyle(.secondary)
             let ts = model.transitions
-            if ts.isEmpty { Text("None found in this game.").font(.caption).foregroundStyle(.tertiary) }
+            if ts.isEmpty { Text("None found in this game.").font(.caption).foregroundStyle(.secondary) }
             ForEach(Array(ts.enumerated()), id: \.offset) { _, t in
                 if let n = model.tree[t.id] {
                     let a = n.think?.assessment ?? .unsure
@@ -595,7 +595,7 @@ private struct GameForm: View {
                 .font(.caption).foregroundStyle(.secondary)
             let revisits = model.revisitIDs
             let open = model.unevaluatedIDs
-            if revisits.isEmpty && open.isEmpty { Text("Nothing waiting.").font(.caption).foregroundStyle(.tertiary) }
+            if revisits.isEmpty && open.isEmpty { Text("Nothing waiting.").font(.caption).foregroundStyle(.secondary) }
             ForEach(revisits, id: \.self) { id in
                 if let n = model.tree[id] {
                     Button { model.go(to: id); model.panel = .think } label: {
@@ -624,7 +624,7 @@ private struct GameForm: View {
         VStack(alignment: .leading, spacing: 6) {
             Label("Critical moments", systemImage: "flag.fill").font(.subheadline.weight(.medium))
             let ids = model.criticalIDs
-            if ids.isEmpty { Text("None flagged. Press M on a position that decided something.").font(.caption).foregroundStyle(.tertiary) }
+            if ids.isEmpty { Text("None flagged. Press M on a position that decided something.").font(.caption).foregroundStyle(.secondary) }
             ForEach(ids, id: \.self) { id in
                 if let n = model.tree[id] {
                     Button { model.go(to: id); model.panel = .think } label: {

@@ -24,7 +24,7 @@ struct QueueView: View {
                     ForEach(Array(entries.enumerated()), id: \.element.id) { i, e in
                         Button { open(e.game.id) } label: {
                             HStack(spacing: 12) {
-                                Text("\(i + 1)").font(.caption.monospacedDigit()).foregroundStyle(.tertiary).frame(width: 22, alignment: .trailing)
+                                Text("\(i + 1)").font(.caption.monospacedDigit()).foregroundStyle(.secondary).frame(width: 22, alignment: .trailing)
                                 ColorDot(color: e.game.myColor)
                                 VStack(alignment: .leading, spacing: 3) {
                                     HStack(spacing: 6) {
@@ -39,7 +39,7 @@ struct QueueView: View {
                                 Spacer()
                                 HStack(spacing: 4) {
                                     ForEach(e.reasons.prefix(4), id: \.self) { r in Chip(text: r, color: chipColor(r)) }
-                                    if e.reasons.count > 4 { Text("+\(e.reasons.count - 4)").font(.caption2).foregroundStyle(.tertiary) }
+                                    if e.reasons.count > 4 { Text("+\(e.reasons.count - 4)").font(.caption2).foregroundStyle(.secondary) }
                                 }
                                 .help(e.reasons.joined(separator: " · "))
                                 Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)

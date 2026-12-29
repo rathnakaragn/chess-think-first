@@ -54,7 +54,7 @@ struct MoveTreePane: View {
                 }
                 .foregroundStyle(.secondary)
                 if hidden {
-                    Text("What you played from here shows after you reveal this move.").font(.caption).foregroundStyle(.tertiary)
+                    Text("What you played from here shows after you reveal this move.").font(.caption).foregroundStyle(.secondary)
                 } else {
                     FlowLayout(spacing: 6, lineSpacing: 3) {
                         ForEach(s.continuations.prefix(6)) { c in

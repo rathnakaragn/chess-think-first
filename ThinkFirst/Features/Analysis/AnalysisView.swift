@@ -185,23 +185,22 @@ struct AnalysisView: View {
     private var boardColumn: some View {
         VStack(spacing: 10) {
             playerBar(side: model.orientation.other)
-            GeometryReader { geo in
-                let side = max(160, min(geo.size.width, geo.size.height))
-                BoardView(position: model.position,
-                          orientation: model.orientation,
-                          tints: model.tints,
-                          interactive: true,
-                          onMove: { model.play($0) })
-                    .frame(width: side, height: side)
-                    .overlay {
-                        if let c = model.boardModeColor {
-                            RoundedRectangle(cornerRadius: 6).stroke(c, lineWidth: 4)
-                        }
+            // A square that takes the width it is given (or the height, when that is the smaller),
+            // so the player bars sit against the board and spare height collects below the caption.
+            BoardView(position: model.position,
+                      orientation: model.orientation,
+                      tints: model.tints,
+                      interactive: true,
+                      onMove: { model.play($0) })
+                .overlay {
+                    if let c = model.boardModeColor {
+                        RoundedRectangle(cornerRadius: 6).stroke(c, lineWidth: 4)
                     }
-                    .frame(width: geo.size.width, height: geo.size.height)
-            }
-            .frame(maxWidth: 780, maxHeight: 760)
-            .layoutPriority(1)
+                }
+                .frame(minWidth: 160, minHeight: 160)
+                .aspectRatio(1, contentMode: .fit)
+                .frame(maxWidth: 780)      // no maxHeight: a height limit here would stretch the frame, not the board
+                .layoutPriority(1)
             playerBar(side: model.orientation)
             progressLine
             controls
@@ -247,7 +246,7 @@ struct AnalysisView: View {
             Text(model.currentStep == .think && model.decisionCount > 0
                  ? "decision \(model.decisionIndex) of \(model.decisionCount)"
                  : "move \(model.currentMoveNumber) of \(model.mainLineMoveCount)")
-                .font(.caption2.monospacedDigit()).foregroundStyle(.tertiary)
+                .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
             if model.autoplay {
                 Label("playing", systemImage: "play.fill").font(.caption2).foregroundStyle(Theme.accent)
             }
@@ -331,7 +330,7 @@ struct AnalysisView: View {
                 Text("Next move hidden — think first, then → to reveal.").font(.callout).foregroundStyle(.secondary)
             }
             Text("→ reveal · ⌥→ your next move · space play · Return write · M critical · R revisit · H hide next")
-                .font(.caption2).foregroundStyle(.tertiary).lineLimit(1)
+                .font(.caption).foregroundStyle(.secondary).lineLimit(1)
         }
         .frame(maxWidth: 780, minHeight: 60, alignment: .topLeading)
     }
@@ -377,7 +376,7 @@ struct LargeNoteView: View {
                 Button("Done") { model.largeNote = false }.keyboardShortcut(.cancelAction)
             }
             Text("# heading · - list · **bold** · _italic_ · `code` · ⌘B ⌘I · ⌘← ⌘→ step the board")
-                .font(.caption).foregroundStyle(.tertiary)
+                .font(.caption).foregroundStyle(.secondary)
             MarkdownEditor(text: $model.comment,
                            placeholder: model.atRoot ? "About the game as a whole…" : "Candidates and why, the opponent's threats, your plan…",
                            minHeight: 300, fontSize: 16, autoGrow: false,

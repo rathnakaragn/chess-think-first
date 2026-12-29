@@ -189,7 +189,7 @@ struct JournalView: View {
             Text(title).font(.caption).foregroundStyle(.secondary)
             Text(value).font(.title.weight(.semibold).monospacedDigit())
             // Two lines reserved, so a caption that wraps does not make its card taller than the rest.
-            Text(sub).font(.caption2).foregroundStyle(.tertiary).lineLimit(2, reservesSpace: true)
+            Text(sub).font(.caption2).foregroundStyle(.secondary).lineLimit(2, reservesSpace: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .card()
@@ -206,7 +206,7 @@ struct JournalView: View {
                 HelpButton(topic: .journal)
                 Spacer()
                 Text("\(AppConfig.goalRating) held for \(AppConfig.goalGames) rapid games on worldchess.com")
-                    .font(.caption).foregroundStyle(.tertiary)
+                    .font(.caption).foregroundStyle(.secondary)
             }
             if let current = goal.current {
                 let fraction = min(1, Double(current) / Double(AppConfig.goalRating))
@@ -240,7 +240,7 @@ struct JournalView: View {
                         "\(goal.games.formatted()) rated games"
                             + (goal.lastDate.map { ", last \($0.formatted(date: .abbreviated, time: .omitted))" } ?? "")
                     )
-                    .font(.caption).foregroundStyle(.tertiary)
+                    .font(.caption).foregroundStyle(.secondary)
                 }
             } else {
                 Text(
@@ -258,7 +258,7 @@ struct JournalView: View {
             HStack {
                 Label("Watch for today", systemImage: "eye").font(.headline)
                 Spacer()
-                Text("two minutes before you play or analyze").font(.caption).foregroundStyle(.tertiary)
+                Text("two minutes before you play or analyze").font(.caption).foregroundStyle(.secondary)
             }
             ForEach(watch) { line in
                 HStack(alignment: .top, spacing: 8) {
@@ -342,7 +342,7 @@ struct JournalView: View {
                                 Text("· \(g.openQuestions) open").font(.caption).foregroundStyle(.secondary)
                                 Spacer()
                                 Text(g.date?.formatted(date: .abbreviated, time: .omitted) ?? "").font(.caption)
-                                    .foregroundStyle(.tertiary)
+                                    .foregroundStyle(.secondary)
                             }
                             .contentShape(Rectangle())
                         }
@@ -444,7 +444,7 @@ struct JournalView: View {
                 Text(
                     "Score counts a draw as half. Mistakes are your own ? and ?? verdicts on your moves; the reason is the tag you gave most often in that opening."
                 )
-                .font(.caption).foregroundStyle(.tertiary)
+                .font(.caption).foregroundStyle(.secondary)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -509,7 +509,7 @@ struct JournalView: View {
                 Text(
                     "Root: \(root.games.formatted()) games as \(linesColor == .white ? "White" : "Black"), \(root.scorePct)%."
                 )
-                .font(.caption).foregroundStyle(.tertiary)
+                .font(.caption).foregroundStyle(.secondary)
                 .id(linesTick)
             } else {
                 Text("No lines with that many games yet.").font(.callout).foregroundStyle(.secondary)
