@@ -82,6 +82,7 @@ final class ImportController {
 
     /// `all` pulls the whole history; otherwise the most recent 50.
     func download(site: OnlineGames.Site, identifier: String, all: Bool) {
+        guard AppConfig.sites.contains(site) else { return }
         run {
             self.progress = "Contacting \(site.rawValue)…"
             do {
@@ -117,9 +118,12 @@ final class ImportController {
         let sites: [(OnlineGames.Site, String)] = [
             (.chesscom, chesscom), (.lichess, lichess), (.worldchess, worldchess),
         ]
-        .filter { !$0.1.trimmingCharacters(in: .whitespaces).isEmpty }
+        .filter { AppConfig.sites.contains($0.0) && !$0.1.trimmingCharacters(in: .whitespaces).isEmpty }
         guard !sites.isEmpty else {
-            errorMessage = "Set a chess.com or lichess username, or a worldchess player id, on the welcome page first."
+            errorMessage =
+                AppConfig.worldchessEnabled
+                ? "Set a chess.com or lichess username, or a worldchess player id, on the welcome page first."
+                : "Set a chess.com or lichess username on the welcome page first."
             return
         }
         run {

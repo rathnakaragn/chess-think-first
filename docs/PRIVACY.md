@@ -18,7 +18,8 @@ games from the sites you have named:
 
 - chess.com (`api.chess.com`)
 - lichess (`lichess.org`)
-- worldchess.com (`api.worldchess.com`)
+- worldchess.com (`api.worldchess.com`) — direct-download build only; the Mac App Store
+  build does not contact this site
 
 Each request carries the username or player id you typed, because that is how the site
 finds the games. Those sites see the request the way they see any visitor (your IP

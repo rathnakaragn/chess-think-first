@@ -29,7 +29,7 @@ just ci            # generate → build → test (pre-push gate)
 just release       # Release build into ./dist/ManualAnalysis.app
 just notarize 1    # Developer ID build, notarized, as dist/ManualAnalysis-<ver>-1.dmg — installs anywhere
 just dmg 1         # quick DMG of a Release build (this Mac only; elsewhere right-click → Open)
-just appstore 1    # Mac App Store build: signed .pkg in /tmp/ManualAnalysis-appstore (no upload)
+just appstore 1    # Mac App Store build (no worldchess.com): signed .pkg in /tmp/ManualAnalysis-appstore
 ```
 
 Submitting to the Mac App Store is described in [docs/APP_STORE.md](docs/APP_STORE.md);

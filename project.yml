@@ -68,6 +68,8 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.cybersecify.manualanalysis
+        # `just appstore` passes STORE_FLAGS=APPSTORE (leaves worldchess.com out); empty otherwise.
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) $(STORE_FLAGS)"
         ENABLE_PREVIEWS: YES
         ENABLE_HARDENED_RUNTIME: YES
         COMBINE_HIDPI_IMAGES: YES

@@ -38,7 +38,10 @@ private struct ProfileSettings: View {
             Section {
                 siteRow(.chesscom, $chesscomUser, prompt: "username")
                 siteRow(.lichess, $lichessUser, prompt: "username")
-                siteRow(.worldchess, $worldchessId, prompt: "username (the @name in your profile URL) or numeric id")
+                if AppConfig.worldchessEnabled {
+                    siteRow(
+                        .worldchess, $worldchessId, prompt: "username (the @name in your profile URL) or numeric id")
+                }
             } header: {
                 Text("Your accounts")
             } footer: {
@@ -73,15 +76,17 @@ private struct ProfileSettings: View {
                 )
                 .font(.caption).foregroundStyle(.secondary)
             }
-            Section {
-                TextField("Display name", text: $displayName, prompt: Text(OnlineGames.worldchessMe))
-            } header: {
-                Text("How you appear")
-            } footer: {
-                Text(
-                    "worldchess.com games carry real names, not usernames; yours is replaced with this so your side is always recognised. Leave empty for “\(OnlineGames.worldchessMe)”."
-                )
-                .font(.caption).foregroundStyle(.secondary)
+            if AppConfig.worldchessEnabled {
+                Section {
+                    TextField("Display name", text: $displayName, prompt: Text(OnlineGames.worldchessMe))
+                } header: {
+                    Text("How you appear")
+                } footer: {
+                    Text(
+                        "worldchess.com games carry real names, not usernames; yours is replaced with this so your side is always recognised. Leave empty for “\(OnlineGames.worldchessMe)”."
+                    )
+                    .font(.caption).foregroundStyle(.secondary)
+                }
             }
             Section("In the library") {
                 let counts = Dictionary(grouping: store.summaries, by: \.siteLabel).mapValues(\.count)
@@ -149,17 +154,19 @@ private struct AnalysisSettings: View {
 
     var body: some View {
         Form {
-            Section {
-                Stepper("Rating to reach: \(goalRating)", value: $goalRating, in: 1000...2600, step: 50)
-                Stepper("Held for \(goalGames) consecutive rapid games", value: $goalGames, in: 10...200, step: 10)
-            } header: {
-                Text("Goal")
-            } footer: {
-                Text(
-                    "Shown at the top of the Journal from the ratings on your worldchess.com games. FIDE Online Arena titles: ACM 1100, AFM 1400, AIM 1700, AGM 2000, each held for 50 rapid games."
-                        + (AppConfig.goalTitle.map { " Yours is \($0)." } ?? "")
-                )
-                .font(.caption).foregroundStyle(.secondary)
+            if AppConfig.worldchessEnabled {
+                Section {
+                    Stepper("Rating to reach: \(goalRating)", value: $goalRating, in: 1000...2600, step: 50)
+                    Stepper("Held for \(goalGames) consecutive rapid games", value: $goalGames, in: 10...200, step: 10)
+                } header: {
+                    Text("Goal")
+                } footer: {
+                    Text(
+                        "Shown at the top of the Journal from the ratings on your worldchess.com games. FIDE Online Arena titles: ACM 1100, AFM 1400, AIM 1700, AGM 2000, each held for 50 rapid games."
+                            + (AppConfig.goalTitle.map { " Yours is \($0)." } ?? "")
+                    )
+                    .font(.caption).foregroundStyle(.secondary)
+                }
             }
             Section {
                 Toggle("Check for new games when the app opens (once a day)", isOn: $autoRefresh)
@@ -287,7 +294,7 @@ private struct AboutSettings: View {
             }
             Section {
                 Text(
-                    "Network is used only to download your own games from chess.com, lichess and worldchess.com, and only when you ask. Nothing is uploaded, synced or sent anywhere."
+                    "Network is used only to download your own games from \(AppConfig.siteList("and")), and only when you ask. Nothing is uploaded, synced or sent anywhere."
                 )
                 .font(.caption).foregroundStyle(.secondary)
             }
@@ -302,7 +309,7 @@ private struct AboutSettings: View {
                     .frame(height: 220)
                 }
                 Text(
-                    "Chess pieces by Colin M.L. Burnett (BSD licence). Storage by GRDB.swift (MIT licence). Not affiliated with chess.com, lichess, worldchess.com or ChessDojo."
+                    "Chess pieces by Colin M.L. Burnett (BSD licence). Storage by GRDB.swift (MIT licence). Not affiliated with \(AppConfig.sites.map(\.rawValue).joined(separator: ", ")) or ChessDojo."
                 )
                 .font(.caption).foregroundStyle(.secondary)
             }

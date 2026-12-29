@@ -9,6 +9,26 @@ enum AppConfig {
     /// How you appear in worldchess.com games (they carry real names, not usernames).
     static let displayNameKey = "displayName"
 
+    /// worldchess.com is left out of the Mac App Store build (`APPSTORE`, set by
+    /// `just appstore`): its API is not documented for third parties. There the site has
+    /// no row, no download, no refresh and no goal line; the DMG build has all of it.
+    #if APPSTORE
+        static let worldchessEnabled = false
+    #else
+        static let worldchessEnabled = true
+    #endif
+
+    /// The sites this build downloads from.
+    static var sites: [OnlineGames.Site] {
+        OnlineGames.Site.allCases.filter { $0 != .worldchess || worldchessEnabled }
+    }
+
+    /// "chess.com, lichess and worldchess.com", for sentences; `last` is "and" or "or".
+    static func siteList(_ last: String) -> String {
+        let names = sites.map(\.rawValue)
+        return names.dropLast().joined(separator: ", ") + " \(last) " + (names.last ?? "")
+    }
+
     /// Who you are, in one place: the site identities and the names that mark your side.
     struct Identity: Equatable {
         var chesscom: String
@@ -23,13 +43,17 @@ enum AppConfig {
             [chesscom, lichess, OnlineGames.worldchessMe, displayName].map { $0.lowercased() }.filter { !$0.isEmpty }
         }
 
-        var hasAnySite: Bool { !chesscom.isEmpty || !lichess.isEmpty || !worldchess.isEmpty }
+        var hasAnySite: Bool {
+            !chesscom.isEmpty || !lichess.isEmpty || (AppConfig.worldchessEnabled && !worldchess.isEmpty)
+        }
     }
 
     static var identity: Identity {
         let d = UserDefaults.standard
         func s(_ k: String) -> String { d.string(forKey: k)?.trimmingCharacters(in: .whitespaces) ?? "" }
-        return Identity(chesscom: s(chesscomUserKey), lichess: s(lichessUserKey), worldchess: s(worldchessIdKey), displayNameSetting: s(displayNameKey))
+        return Identity(
+            chesscom: s(chesscomUserKey), lichess: s(lichessUserKey), worldchess: s(worldchessIdKey),
+            displayNameSetting: s(displayNameKey))
     }
 
     static var displayName: String { identity.displayName }
@@ -61,8 +85,14 @@ enum AppConfig {
     static let goalRatingKey = "goalRating"
     static let goalGamesKey = "goalGames"
     static let goalSite = "worldchess.com"
-    static var goalRating: Int { let v = UserDefaults.standard.integer(forKey: goalRatingKey); return v > 0 ? v : 2000 }
-    static var goalGames: Int { let v = UserDefaults.standard.integer(forKey: goalGamesKey); return v > 0 ? v : 50 }
+    static var goalRating: Int {
+        let v = UserDefaults.standard.integer(forKey: goalRatingKey)
+        return v > 0 ? v : 2000
+    }
+    static var goalGames: Int {
+        let v = UserDefaults.standard.integer(forKey: goalGamesKey)
+        return v > 0 ? v : 50
+    }
     /// The Arena title the goal matches, if any (FIDE's thresholds).
     static var goalTitle: String? {
         guard goalGames == 50 else { return nil }
@@ -79,7 +109,8 @@ enum AppConfig {
     static let autoRefreshKey = "autoRefreshDaily"
     static let lastAutoRefreshKey = "lastAutoRefresh"
     static var autoRefresh: Bool {
-        UserDefaults.standard.object(forKey: autoRefreshKey) == nil ? true : UserDefaults.standard.bool(forKey: autoRefreshKey)
+        UserDefaults.standard.object(forKey: autoRefreshKey) == nil
+            ? true : UserDefaults.standard.bool(forKey: autoRefreshKey)
     }
 
     /// True when a launch refresh is due: never done, or last done before today.

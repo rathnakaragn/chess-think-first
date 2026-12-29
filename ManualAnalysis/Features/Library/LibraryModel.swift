@@ -5,9 +5,9 @@ import Observation
 @MainActor @Observable
 final class LibraryModel {
     var search = ""
-    var color = "all"              // all / white / black
-    var result = "all"             // all / win / loss / draw
-    var site = "all"               // all / chess.com / lichess / worldchess.com / PGN
+    var color = "all"  // all / white / black
+    var result = "all"  // all / win / loss / draw
+    var site = "all"  // all / chess.com / lichess / worldchess.com / PGN
     var status: StatusFilter = .all
 
     enum StatusFilter: String, CaseIterable, Identifiable {
@@ -25,7 +25,7 @@ final class LibraryModel {
 
     static let colors = ["all", "white", "black"]
     static let results = ["all", "win", "loss", "draw"]
-    static let sites = ["all", "chess.com", "lichess", "worldchess.com", "PGN"]
+    static var sites: [String] { ["all"] + AppConfig.sites.map(\.rawValue) + ["PGN"] }
 
     var hasActiveFilter: Bool { color != "all" || result != "all" || site != "all" || status != .all }
 

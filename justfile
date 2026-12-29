@@ -28,6 +28,12 @@ test:
       -destination '{{ dest }}' -quiet test \
       -skip-testing:ManualAnalysisTests/SnapshotTests -skip-testing:ManualAnalysisTests/LiveSiteTests
 
+# the same tests against the App Store variant (APPSTORE: no worldchess.com)
+test-appstore:
+    xcodebuild -project ManualAnalysis.xcodeproj -scheme ManualAnalysis \
+      -destination '{{ dest }}' -quiet test STORE_FLAGS=APPSTORE \
+      -skip-testing:ManualAnalysisTests/SnapshotTests -skip-testing:ManualAnalysisTests/LiveSiteTests
+
 # render the screens to PNGs (see CLAUDE.md "Seeing the UI"); prints the file paths
 snapshots:
     xcodebuild -project ManualAnalysis.xcodeproj -scheme ManualAnalysis \
@@ -91,9 +97,16 @@ appstore_dir := "/tmp/ManualAnalysis-appstore"
 
 # Needs the same .env keys as `notarize`; Xcode creates the Apple Distribution
 # certificate and the provisioning profile on first use. Nothing is uploaded.
-# Mac App Store build: archive and export a signed .pkg → /tmp/ManualAnalysis-appstore
-appstore build_number: (archive build_number)
-    rm -rf {{ appstore_dir }} && mkdir -p {{ appstore_dir }}
+# Mac App Store build (without worldchess.com): signed .pkg → /tmp/ManualAnalysis-appstore
+appstore build_number: generate
+    rm -rf {{ archive }} {{ appstore_dir }} && mkdir -p {{ appstore_dir }}
+    xcodebuild archive \
+      -project ManualAnalysis.xcodeproj -scheme ManualAnalysis \
+      -destination 'generic/platform=macOS' \
+      -archivePath {{ archive }} \
+      -allowProvisioningUpdates \
+      CURRENT_PROJECT_VERSION={{ build_number }} STORE_FLAGS=APPSTORE \
+      -quiet
     xcodebuild -exportArchive \
       -archivePath {{ archive }} \
       -exportPath {{ appstore_dir }} \

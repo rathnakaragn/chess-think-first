@@ -31,31 +31,47 @@ struct LibrarySidebar: View {
                         Text("\(hidden.formatted()) game\(hidden == 1 ? "" : "s") hidden by the filter")
                             .font(.caption).foregroundStyle(.secondary)
                         Spacer()
-                        Button("Show all") { library.color = "all"; library.result = "all"; library.site = "all"; library.status = .all }
-                            .buttonStyle(.link).font(.caption)
+                        Button("Show all") {
+                            library.color = "all"
+                            library.result = "all"
+                            library.site = "all"
+                            library.status = .all
+                        }
+                        .buttonStyle(.link).font(.caption)
                     }
                 }
                 if store.summaries.isEmpty {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("No games yet. Pull your rapid games from chess.com, lichess or worldchess.com on the welcome page, or import a PGN.")
-                            .font(.footnote).foregroundStyle(.secondary)
+                        Text(
+                            "No games yet. Pull your rapid games from \(AppConfig.siteList("or")) on the welcome page, or import a PGN."
+                        )
+                        .font(.footnote).foregroundStyle(.secondary)
                         Button("Import PGN…") { importer.openFiles() }.font(.footnote)
                     }
                 } else if games.isEmpty {
-                    Text(library.search.isEmpty ? "No games match the filter. Your \(store.count.formatted()) games are still here — choose Show all above."
-                                                : "No games match “\(library.search)”.")
-                        .font(.footnote).foregroundStyle(.secondary)
+                    Text(
+                        library.search.isEmpty
+                            ? "No games match the filter. Your \(store.count.formatted()) games are still here — choose Show all above."
+                            : "No games match “\(library.search)”."
+                    )
+                    .font(.footnote).foregroundStyle(.secondary)
                 }
                 ForEach(games) { game in
                     GameRow(game: game)
                         .tag(SidebarItem.game(game.id))
                         .contextMenu {
-                            Picker("Status", selection: Binding(
-                                get: { game.status }, set: { store.setStatus(game.id, $0) })) {
+                            Picker(
+                                "Status",
+                                selection: Binding(
+                                    get: { game.status }, set: { store.setStatus(game.id, $0) })
+                            ) {
                                 ForEach(AnalysisStatus.allCases) { s in Text(s.label).tag(s) }
                             }
-                            Picker("I played", selection: Binding(
-                                get: { game.myColor }, set: { store.setMyColor(game.id, $0) })) {
+                            Picker(
+                                "I played",
+                                selection: Binding(
+                                    get: { game.myColor }, set: { store.setMyColor(game.id, $0) })
+                            ) {
                                 Text("White").tag(PieceColor.white)
                                 Text("Black").tag(PieceColor.black)
                             }
@@ -65,7 +81,10 @@ struct LibrarySidebar: View {
                 }
             } header: {
                 HStack {
-                    Text(library.search.isEmpty && !library.hasActiveFilter ? "\(store.count.formatted()) rapid games" : "\(games.count.formatted()) of \(store.count.formatted()) games")
+                    Text(
+                        library.search.isEmpty && !library.hasActiveFilter
+                            ? "\(store.count.formatted()) rapid games"
+                            : "\(games.count.formatted()) of \(store.count.formatted()) games")
                     Spacer()
                     let todo = store.summaries.filter { $0.status != .done }.count
                     if todo > 0, library.search.isEmpty {
@@ -111,7 +130,7 @@ struct LibrarySidebar: View {
                     let me = AppConfig.identity
                     siteMenu(.chesscom, identifier: me.chesscom)
                     siteMenu(.lichess, identifier: me.lichess)
-                    siteMenu(.worldchess, identifier: me.worldchess)
+                    if AppConfig.worldchessEnabled { siteMenu(.worldchess, identifier: me.worldchess) }
                     Divider()
                     SettingsLink { Text("Settings…") }
                 } label: {
@@ -135,13 +154,16 @@ struct LibrarySidebar: View {
                         ForEach(LibraryModel.StatusFilter.allCases) { Text($0.label).tag($0) }
                     }
                 } label: {
-                    Label("Filter", systemImage: library.hasActiveFilter
-                          ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
+                    Label(
+                        "Filter",
+                        systemImage: library.hasActiveFilter
+                            ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
                 }
                 .help("Filter the games")
             }
         }
-        .alert("Delete this game?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })) {
+        .alert("Delete this game?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }))
+        {
             Button("Delete", role: .destructive) {
                 if let g = deleting {
                     if selection == .game(g.id) { selection = nil }

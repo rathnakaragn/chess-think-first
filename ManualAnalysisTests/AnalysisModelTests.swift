@@ -1002,6 +1002,18 @@ final class AnalysisModelTests: XCTestCase {
         XCTAssertEqual(parsed.games.first?.tree.mainLineSAN.last, "Rd8#")
     }
 
+    /// The App Store build (`APPSTORE`) leaves worldchess.com out; every other build has it.
+    func testSitesFollowTheBuildFlag() {
+        XCTAssertEqual(AppConfig.sites.contains(.worldchess), AppConfig.worldchessEnabled)
+        XCTAssertEqual(AppConfig.sites.prefix(2), [.chesscom, .lichess])
+        XCTAssertEqual(LibraryModel.sites.contains("worldchess.com"), AppConfig.worldchessEnabled)
+        XCTAssertEqual(
+            AppConfig.siteList("and"),
+            AppConfig.worldchessEnabled ? "chess.com, lichess and worldchess.com" : "chess.com and lichess")
+        let me = AppConfig.Identity(chesscom: "", lichess: "", worldchess: "7", displayNameSetting: "")
+        XCTAssertEqual(me.hasAnySite, AppConfig.worldchessEnabled)
+    }
+
     func testAcknowledgementsAreBundled() {
         let url = Bundle.main.url(forResource: "ACKNOWLEDGEMENTS", withExtension: "md")
         let text = url.flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? ""

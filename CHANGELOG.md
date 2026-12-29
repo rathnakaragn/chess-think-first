@@ -3,6 +3,7 @@
 ## Unreleased
 
 Mac App Store readiness: `just appstore` (signed .pkg), validate and upload recipes;
+the store build leaves worldchess.com out (no row, download, refresh or goal line);
 privacy manifest; privacy policy (docs/PRIVACY.md); listing answers and reviewer notes
 (docs/APP_STORE.md).
 Acknowledgements in Settings → About: the piece set (Colin M.L. Burnett, BSD) and

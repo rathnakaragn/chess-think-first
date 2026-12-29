@@ -16,9 +16,10 @@ struct JournalView: View {
     @State private var linesColor: PieceColor = .white
     @State private var linesRoot: GameStore.LineNode?
     @State private var linesMinGames = 5
-    @State private var linesTick = 0      // forces the outline to rebuild after a prune
+    @State private var linesTick = 0  // forces the outline to rebuild after a prune
     @State private var watch: [WatchLine] = []
-    @State private var goal = GameStore.GoalProgress(games: 0, current: nil, peak: nil, monthAgo: nil, streak: 0, lastDate: nil)
+    @State private var goal = GameStore.GoalProgress(
+        games: 0, current: nil, peak: nil, monthAgo: nil, streak: 0, lastDate: nil)
 
     struct WatchLine: Identifiable {
         let id = UUID()
@@ -37,41 +38,76 @@ struct JournalView: View {
         let before = Calendar.current.date(byAdding: .day, value: -60, to: now)!
         // Red lights first: the rules you already made.
         if !store.redLights.isEmpty {
-            out.append(WatchLine(symbol: "octagon.fill", text: store.redLights.prefix(2).map(\.text).joined(separator: " · ") + (store.redLights.count > 2 ? " · +\(store.redLights.count - 2) more" : ""), color: Theme.error))
+            out.append(
+                WatchLine(
+                    symbol: "octagon.fill",
+                    text: store.redLights.prefix(2).map(\.text).joined(separator: " · ")
+                        + (store.redLights.count > 2 ? " · +\(store.redLights.count - 2) more" : ""), color: Theme.error
+                ))
         }
         // Reasons: this month against the month before.
         let recent = store.tagCounts(from: month)
         if let top = recent.first {
             let prev = store.tagCounts(from: before, to: month).first { $0.0 == top.0 }?.1 ?? 0
             let total = recent.reduce(0) { $0 + $1.1 }
-            let trend = prev == 0 ? "" : top.1 > prev ? ", up from \(prev)" : top.1 < prev ? ", down from \(prev)" : ", same as last month"
-            out.append(WatchLine(symbol: "chart.bar.fill", text: "\(top.0.label): \(top.1) of your \(total) reasons in 30 days\(trend).", color: Theme.critical))
+            let trend =
+                prev == 0
+                ? ""
+                : top.1 > prev ? ", up from \(prev)" : top.1 < prev ? ", down from \(prev)" : ", same as last month"
+            out.append(
+                WatchLine(
+                    symbol: "chart.bar.fill",
+                    text: "\(top.0.label): \(top.1) of your \(total) reasons in 30 days\(trend).", color: Theme.critical
+                ))
         }
         // Candidates: are they getting better?
-        let cNow = store.candidateStats(from: month), cBefore = store.candidateStats(from: before, to: month)
+        let cNow = store.candidateStats(from: month)
+        let cBefore = store.candidateStats(from: before, to: month)
         if cNow.scored >= 3 {
             let pct = Int(Double(cNow.hits) / Double(cNow.scored) * 100)
             var text = "Candidates included the game move \(pct)% of the time (\(cNow.hits) of \(cNow.scored))"
-            if cBefore.scored >= 3 { text += ", \(Int(Double(cBefore.hits) / Double(cBefore.scored) * 100))% the month before" }
+            if cBefore.scored >= 3 {
+                text += ", \(Int(Double(cBefore.hits) / Double(cBefore.scored) * 100))% the month before"
+            }
             out.append(WatchLine(symbol: "square.stack.3d.up", text: text + ".", color: Theme.praise))
         }
         // The line that bleeds.
         if let w = store.worstLines(limit: 1).first {
-            out.append(WatchLine(symbol: "arrow.triangle.branch", text: "Weakest line as \(w.color == .white ? "White" : "Black"): \(w.moves) — \(w.scorePct)% over \(w.games) games.", color: Theme.error,
-                                 action: { linesColor = w.color; reloadLines(color: w.color) }, actionLabel: "Open in Lines"))
+            out.append(
+                WatchLine(
+                    symbol: "arrow.triangle.branch",
+                    text:
+                        "Weakest line as \(w.color == .white ? "White" : "Black"): \(w.moves) — \(w.scorePct)% over \(w.games) games.",
+                    color: Theme.error,
+                    action: {
+                        linesColor = w.color
+                        reloadLines(color: w.color)
+                    }, actionLabel: "Open in Lines"))
         }
         // The clock.
         let clock = store.clockLosses(from: month)
         if clock > 0 {
-            out.append(WatchLine(symbol: "hourglass", text: "\(clock) game\(clock == 1 ? "" : "s") lost on the clock in 30 days.", color: Theme.critical))
+            out.append(
+                WatchLine(
+                    symbol: "hourglass", text: "\(clock) game\(clock == 1 ? "" : "s") lost on the clock in 30 days.",
+                    color: Theme.critical))
         }
         // Next.
         if let next = store.queue(limit: 1).first {
-            out.append(WatchLine(symbol: "arrow.right.circle", text: "Next: vs \(next.game.opponent) — " + next.reasons.prefix(3).joined(separator: ", ") + ".", color: Theme.accent,
-                                 action: { open(next.game.id) }, actionLabel: "Open"))
+            out.append(
+                WatchLine(
+                    symbol: "arrow.right.circle",
+                    text: "Next: vs \(next.game.opponent) — " + next.reasons.prefix(3).joined(separator: ", ") + ".",
+                    color: Theme.accent,
+                    action: { open(next.game.id) }, actionLabel: "Open"))
         }
         if stats.done == 0 {
-            out.insert(WatchLine(symbol: "lightbulb", text: "Nothing analyzed yet. The reasons, candidate rate and lessons here fill in from your first finished games; the lines and clock come from the games themselves.", color: .secondary), at: 0)
+            out.insert(
+                WatchLine(
+                    symbol: "lightbulb",
+                    text:
+                        "Nothing analyzed yet. The reasons, candidate rate and lessons here fill in from your first finished games; the lines and clock come from the games themselves.",
+                    color: .secondary), at: 0)
         }
         return out
     }
@@ -87,22 +123,35 @@ struct JournalView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.sectionSpacing) {
-                goalCard
+                if AppConfig.worldchessEnabled { goalCard }
                 watchCard
                 HStack(alignment: .top, spacing: 12) {
                     stat("Games", stats.games.formatted(), "in the library")
                     stat("Analyzed", stats.done.formatted(), "\(stats.inProgress.formatted()) in progress")
                     stat("Critical moments", stats.critical.formatted(), "flagged by you")
-                    stat("Candidates", candidates.scored == 0 ? "–" : "\(Int((Double(candidates.hits) / Double(candidates.scored) * 100).rounded()))%",
-                         candidates.scored == 0 ? "list candidates before you look" : "game move among them, \(candidates.hits.formatted()) of \(candidates.scored.formatted())")
-                    stat("Improvements", stats.mistakes == 0 ? "–" : "\(stats.improved.formatted()) of \(stats.mistakes.formatted())",
-                         stats.mistakes == 0 ? "no mistakes judged yet"
-                         : (stats.confirmed + stats.refuted == 0 ? "mistakes with a better move found" : "found · checked: \(stats.confirmed) confirmed, \(stats.refuted) refuted"))
+                    stat(
+                        "Candidates",
+                        candidates.scored == 0
+                            ? "–" : "\(Int((Double(candidates.hits) / Double(candidates.scored) * 100).rounded()))%",
+                        candidates.scored == 0
+                            ? "list candidates before you look"
+                            : "game move among them, \(candidates.hits.formatted()) of \(candidates.scored.formatted())"
+                    )
+                    stat(
+                        "Improvements",
+                        stats.mistakes == 0 ? "–" : "\(stats.improved.formatted()) of \(stats.mistakes.formatted())",
+                        stats.mistakes == 0
+                            ? "no mistakes judged yet"
+                            : (stats.confirmed + stats.refuted == 0
+                                ? "mistakes with a better move found"
+                                : "found · checked: \(stats.confirmed) confirmed, \(stats.refuted) refuted"))
                 }
                 HStack(spacing: 16) {
                     Label("\(stats.analysisMinutes.formatted()) min of analysis on the timer", systemImage: "timer")
                     if stats.openQuestions > 0 {
-                        Label("\(stats.openQuestions.formatted()) open question\(stats.openQuestions == 1 ? "" : "s")", systemImage: "questionmark.circle")
+                        Label(
+                            "\(stats.openQuestions.formatted()) open question\(stats.openQuestions == 1 ? "" : "s")",
+                            systemImage: "questionmark.circle")
                     }
                 }
                 .font(.caption).foregroundStyle(.secondary)
@@ -149,7 +198,10 @@ struct JournalView: View {
     private var goalCard: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline) {
-                Label("Goal: " + (AppConfig.goalTitle ?? "\(AppConfig.goalRating) on worldchess.com"), systemImage: "trophy").font(.headline)
+                Label(
+                    "Goal: " + (AppConfig.goalTitle ?? "\(AppConfig.goalRating) on worldchess.com"),
+                    systemImage: "trophy"
+                ).font(.headline)
                 HelpButton(topic: .journal)
                 Spacer()
                 Text("\(AppConfig.goalRating) held for \(AppConfig.goalGames) rapid games on worldchess.com")
@@ -160,28 +212,40 @@ struct JournalView: View {
                 GeometryReader { geo in
                     ZStack(alignment: .leading) {
                         Capsule().fill(Theme.fill)
-                        Capsule().fill(current >= AppConfig.goalRating ? Theme.praise : Theme.accent).frame(width: max(6, geo.size.width * fraction))
+                        Capsule().fill(current >= AppConfig.goalRating ? Theme.praise : Theme.accent).frame(
+                            width: max(6, geo.size.width * fraction))
                     }
                 }
                 .frame(height: 8)
                 HStack(spacing: 14) {
                     Text("\(current)").font(.title3.weight(.semibold).monospacedDigit())
-                    Text(current >= AppConfig.goalRating ? "\(goal.streak) of \(AppConfig.goalGames) games held" : "\(AppConfig.goalRating - current) to go")
-                        .font(.callout).foregroundStyle(current >= AppConfig.goalRating ? Theme.praise : .secondary)
+                    Text(
+                        current >= AppConfig.goalRating
+                            ? "\(goal.streak) of \(AppConfig.goalGames) games held"
+                            : "\(AppConfig.goalRating - current) to go"
+                    )
+                    .font(.callout).foregroundStyle(current >= AppConfig.goalRating ? Theme.praise : .secondary)
                     if let m = goal.monthAgo, m != current {
                         Text("\(current > m ? "+" : "")\(current - m) in 30 days").font(.callout.monospacedDigit())
                             .foregroundStyle(current > m ? Theme.praise : Theme.error)
                     } else if goal.monthAgo != nil {
                         Text("unchanged in 30 days").font(.callout).foregroundStyle(.secondary)
                     }
-                    if let p = goal.peak { Text("peak \(p)").font(.callout.monospacedDigit()).foregroundStyle(.secondary) }
+                    if let p = goal.peak {
+                        Text("peak \(p)").font(.callout.monospacedDigit()).foregroundStyle(.secondary)
+                    }
                     Spacer()
-                    Text("\(goal.games.formatted()) rated games" + (goal.lastDate.map { ", last \($0.formatted(date: .abbreviated, time: .omitted))" } ?? ""))
-                        .font(.caption).foregroundStyle(.tertiary)
+                    Text(
+                        "\(goal.games.formatted()) rated games"
+                            + (goal.lastDate.map { ", last \($0.formatted(date: .abbreviated, time: .omitted))" } ?? "")
+                    )
+                    .font(.caption).foregroundStyle(.tertiary)
                 }
             } else {
-                Text("Arena titles are earned on worldchess.com. Set your worldchess id in Profile and download your games; your rating from each game shows here.")
-                    .font(.callout).foregroundStyle(.secondary)
+                Text(
+                    "Arena titles are earned on worldchess.com. Set your worldchess id in Profile and download your games; your rating from each game shows here."
+                )
+                .font(.callout).foregroundStyle(.secondary)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -213,8 +277,10 @@ struct JournalView: View {
     private var redLightsCard: some View {
         VStack(alignment: .leading, spacing: 8) {
             Label("Red lights", systemImage: "octagon.fill").font(.headline).foregroundStyle(Theme.error)
-            Text("Rules distilled from your lessons. Read them before you play; the ones tied to an opening also show when you open a game in it.")
-                .font(.caption).foregroundStyle(.secondary)
+            Text(
+                "Rules distilled from your lessons. Read them before you play; the ones tied to an opening also show when you open a game in it."
+            )
+            .font(.caption).foregroundStyle(.secondary)
             ForEach(store.redLights) { r in
                 HStack(alignment: .top, spacing: 8) {
                     Image(systemName: "octagon.fill").foregroundStyle(Theme.error).font(.caption).padding(.top, 3)
@@ -228,16 +294,29 @@ struct JournalView: View {
                         }
                     }
                     Spacer()
-                    Button { store.deleteRedLight(r.id) } label: { Image(systemName: "xmark").font(.caption2) }
-                        .buttonStyle(.plain).foregroundStyle(.secondary).help("Remove")
+                    Button {
+                        store.deleteRedLight(r.id)
+                    } label: {
+                        Image(systemName: "xmark").font(.caption2)
+                    }
+                    .buttonStyle(.plain).foregroundStyle(.secondary).help("Remove")
                 }
             }
             HStack(spacing: 6) {
-                TextField(store.redLights.isEmpty ? "e.g. Before a pawn break: does it help my worst piece?" : "Another rule…", text: $newRedLight)
-                    .textFieldStyle(.roundedBorder)
-                    .onSubmit { store.addRedLight(newRedLight); newRedLight = "" }
-                Button("Add") { store.addRedLight(newRedLight); newRedLight = "" }
-                    .disabled(newRedLight.trimmingCharacters(in: .whitespaces).isEmpty)
+                TextField(
+                    store.redLights.isEmpty
+                        ? "e.g. Before a pawn break: does it help my worst piece?" : "Another rule…", text: $newRedLight
+                )
+                .textFieldStyle(.roundedBorder)
+                .onSubmit {
+                    store.addRedLight(newRedLight)
+                    newRedLight = ""
+                }
+                Button("Add") {
+                    store.addRedLight(newRedLight)
+                    newRedLight = ""
+                }
+                .disabled(newRedLight.trimmingCharacters(in: .whitespaces).isEmpty)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -250,15 +329,19 @@ struct JournalView: View {
             if !open.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
                     Label("Open questions", systemImage: "questionmark.circle").font(.headline)
-                    Text("Questions you asked and have not answered yet. A tentative answer counts.").font(.caption).foregroundStyle(.secondary)
+                    Text("Questions you asked and have not answered yet. A tentative answer counts.").font(.caption)
+                        .foregroundStyle(.secondary)
                     ForEach(open.prefix(12)) { g in
-                        Button { self.open(g.id) } label: {
+                        Button {
+                            self.open(g.id)
+                        } label: {
                             HStack(spacing: 8) {
                                 Image(systemName: g.outcome.symbol).foregroundStyle(g.outcome.color)
                                 Text("vs \(g.opponent)").font(.callout)
                                 Text("· \(g.openQuestions) open").font(.caption).foregroundStyle(.secondary)
                                 Spacer()
-                                Text(g.date?.formatted(date: .abbreviated, time: .omitted) ?? "").font(.caption).foregroundStyle(.tertiary)
+                                Text(g.date?.formatted(date: .abbreviated, time: .omitted) ?? "").font(.caption)
+                                    .foregroundStyle(.tertiary)
                             }
                             .contentShape(Rectangle())
                         }
@@ -281,8 +364,11 @@ struct JournalView: View {
                     Chart {
                         ForEach(series) { m in
                             if let c = m.candPct {
-                                LineMark(x: .value("Month", m.label), y: .value("%", c), series: .value("Series", "Game move among candidates"))
-                                    .foregroundStyle(by: .value("Series", "Game move among candidates"))
+                                LineMark(
+                                    x: .value("Month", m.label), y: .value("%", c),
+                                    series: .value("Series", "Game move among candidates")
+                                )
+                                .foregroundStyle(by: .value("Series", "Game move among candidates"))
                                 PointMark(x: .value("Month", m.label), y: .value("%", c))
                                     .foregroundStyle(by: .value("Series", "Game move among candidates"))
                             }
@@ -354,8 +440,10 @@ struct JournalView: View {
                         .font(.callout.monospacedDigit())
                     }
                 }
-                Text("Score counts a draw as half. Mistakes are your own ? and ?? verdicts on your moves; the reason is the tag you gave most often in that opening.")
-                    .font(.caption).foregroundStyle(.tertiary)
+                Text(
+                    "Score counts a draw as half. Mistakes are your own ? and ?? verdicts on your moves; the reason is the tag you gave most often in that opening."
+                )
+                .font(.caption).foregroundStyle(.tertiary)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -375,36 +463,53 @@ struct JournalView: View {
                 }
                 .pickerStyle(.segmented).labelsHidden().frame(width: 200)
                 .onChange(of: linesColor) { _, c in reloadLines(color: c) }
-                Stepper("at least \(linesMinGames) games", value: $linesMinGames, in: 1...50, step: linesMinGames >= 10 ? 5 : 1)
-                    .font(.caption)
-                    .onChange(of: linesMinGames) { _, _ in linesRoot?.prune(minGames: linesMinGames); linesTick += 1 }
+                Stepper(
+                    "at least \(linesMinGames) games", value: $linesMinGames, in: 1...50,
+                    step: linesMinGames >= 10 ? 5 : 1
+                )
+                .font(.caption)
+                .onChange(of: linesMinGames) { _, _ in
+                    linesRoot?.prune(minGames: linesMinGames)
+                    linesTick += 1
+                }
             }
-            Text("The first moves of your games, as a tree. Each branch: games, then your score (a draw counts half). Open a branch to see what came next. Score counts the whole game, so a line that scores badly is where to look.")
-                .font(.caption).foregroundStyle(.secondary)
+            Text(
+                "The first moves of your games, as a tree. Each branch: games, then your score (a draw counts half). Open a branch to see what came next. Score counts the whole game, so a line that scores badly is where to look."
+            )
+            .font(.caption).foregroundStyle(.secondary)
             if let root = linesRoot, let top = root.visibleChildren {
                 HStack(spacing: 10) {
                     Text("Move").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                     Spacer()
-                    Text("Games").font(.caption.weight(.semibold)).foregroundStyle(.secondary).frame(width: 56, alignment: .trailing)
-                    Text("Score").font(.caption.weight(.semibold)).foregroundStyle(.secondary).frame(width: 48, alignment: .trailing)
-                    Text("W / D / L").font(.caption.weight(.semibold)).foregroundStyle(.secondary).frame(width: 90, alignment: .trailing)
+                    Text("Games").font(.caption.weight(.semibold)).foregroundStyle(.secondary).frame(
+                        width: 56, alignment: .trailing)
+                    Text("Score").font(.caption.weight(.semibold)).foregroundStyle(.secondary).frame(
+                        width: 48, alignment: .trailing)
+                    Text("W / D / L").font(.caption.weight(.semibold)).foregroundStyle(.secondary).frame(
+                        width: 90, alignment: .trailing)
                 }
                 OutlineGroup(top, id: \.id, children: \.visibleChildren) { node in
                     HStack(spacing: 10) {
                         Text(node.label).font(.callout.monospacedDigit().weight(node.ply <= 2 ? .semibold : .regular))
                         Spacer()
-                        Text(node.games.formatted()).font(.callout.monospacedDigit()).frame(width: 56, alignment: .trailing)
+                        Text(node.games.formatted()).font(.callout.monospacedDigit()).frame(
+                            width: 56, alignment: .trailing)
                         Text("\(node.scorePct)%").font(.callout.monospacedDigit().weight(.medium))
-                            .foregroundStyle(node.scorePct >= 55 ? Theme.praise : node.scorePct < 45 ? Theme.error : Color.primary)
+                            .foregroundStyle(
+                                node.scorePct >= 55 ? Theme.praise : node.scorePct < 45 ? Theme.error : Color.primary
+                            )
                             .frame(width: 48, alignment: .trailing)
-                        Text("\(node.wins) / \(node.draws) / \(node.losses)").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                        Text("\(node.wins) / \(node.draws) / \(node.losses)").font(.caption.monospacedDigit())
+                            .foregroundStyle(.secondary)
                             .frame(width: 90, alignment: .trailing)
                     }
                     .padding(.vertical, 1)
                 }
-                Text("Root: \(root.games.formatted()) games as \(linesColor == .white ? "White" : "Black"), \(root.scorePct)%.")
-                    .font(.caption).foregroundStyle(.tertiary)
-                    .id(linesTick)
+                Text(
+                    "Root: \(root.games.formatted()) games as \(linesColor == .white ? "White" : "Black"), \(root.scorePct)%."
+                )
+                .font(.caption).foregroundStyle(.tertiary)
+                .id(linesTick)
             } else {
                 Text("No lines with that many games yet.").font(.callout).foregroundStyle(.secondary)
             }
@@ -467,14 +572,18 @@ struct JournalView: View {
                     .font(.callout).foregroundStyle(.secondary)
             }
             ForEach(withLesson) { g in
-                Button { open(g.id) } label: {
+                Button {
+                    open(g.id)
+                } label: {
                     HStack(alignment: .top, spacing: 10) {
                         Image(systemName: g.outcome.symbol).foregroundStyle(g.outcome.color).padding(.top, 2)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(g.lesson).font(.callout)
-                                
-                            Text("vs \(g.opponent) · \(g.outcome.label.lowercased()) · \(g.date?.formatted(date: .abbreviated, time: .omitted) ?? "")")
-                                .font(.caption).foregroundStyle(.secondary)
+
+                            Text(
+                                "vs \(g.opponent) · \(g.outcome.label.lowercased()) · \(g.date?.formatted(date: .abbreviated, time: .omitted) ?? "")"
+                            )
+                            .font(.caption).foregroundStyle(.secondary)
                         }
                         Spacer()
                     }

@@ -177,7 +177,9 @@ struct WelcomeView: View {
                 }
                 siteRow(.chesscom, $chesscomUser, prompt: "chess.com username")
                 siteRow(.lichess, $lichessUser, prompt: "lichess username")
-                siteRow(.worldchess, $worldchessId, prompt: "worldchess.com username (the @name) or player id")
+                if AppConfig.worldchessEnabled {
+                    siteRow(.worldchess, $worldchessId, prompt: "worldchess.com username (the @name) or player id")
+                }
                 HStack(spacing: 12) {
                     Button {
                         importer.refresh(chesscom: chesscomUser, lichess: lichessUser, worldchess: worldchessId)
@@ -186,7 +188,7 @@ struct WelcomeView: View {
                     }
                     .help("Fetch games newer than the library holds, from every site set above (⌘R)")
                     .disabled(
-                        [chesscomUser, lichessUser, worldchessId].allSatisfy {
+                        [chesscomUser, lichessUser, AppConfig.worldchessEnabled ? worldchessId : ""].allSatisfy {
                             $0.trimmingCharacters(in: .whitespaces).isEmpty
                         })
                     Button {

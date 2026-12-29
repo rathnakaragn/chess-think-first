@@ -54,9 +54,15 @@ fetching public games, and are not collected by the developer.
 >
 > The app deliberately contains no chess engine and gives no move suggestions.
 
-## Open decision: worldchess.com
+## worldchess.com is not in this build
 
 chess.com and lichess publish documented public APIs. The worldchess.com endpoint the
-app uses is not documented for third parties. Before submitting, either get
-worldchess.com's permission in writing or ship the App Store build without that site.
-The reviewer notes above do not mention it.
+app uses is not documented for third parties, so the App Store build leaves the site out
+(decided 2026-12-29): `just appstore` compiles with `APPSTORE`, which removes its account
+row, downloads, refresh, the display-name setting and the Journal goal line. The DMG
+build keeps all three sites; both builds share one library, so worldchess games already
+in it stay visible. `just test-appstore` runs the tests against this variant.
+
+Two leftovers to know about: the Help text (`docs/METHOD.md`, Journal section) still
+mentions the worldchess goal line, and the privacy policy lists worldchess.com as a site
+the direct-download build can contact.

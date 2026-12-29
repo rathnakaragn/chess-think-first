@@ -148,6 +148,11 @@ edit → just ci (green) → git commit (feat:/fix:) → git push → [milestone
   `OnlineGamesTests.testLiveWorldchessDownload` against the site (skipped otherwise).
 - Mac App Store: `just appstore <build>` exports a signed `.pkg` with
   `ExportOptions-AppStore.plist`; `appstore-validate` / `appstore-upload` send it.
+  That build is compiled with `APPSTORE` (`STORE_FLAGS=APPSTORE`) and leaves
+  worldchess.com out (owner's decision 2026-12-29: its API is not documented for third
+  parties): `AppConfig.worldchessEnabled` / `AppConfig.sites` gate the account row,
+  download, refresh, display name and the Journal goal line. Anything new that touches
+  worldchess must go through those two; `just test-appstore` tests the variant.
   `docs/APP_STORE.md` holds the listing answers and the reviewer notes;
   `docs/PRIVACY.md` is the privacy policy the listing links to;
   `ManualAnalysis/PrivacyInfo.xcprivacy` is the privacy manifest (UserDefaults only).
