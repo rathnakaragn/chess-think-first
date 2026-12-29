@@ -1,7 +1,8 @@
 # Think First (macOS)
 
-Display name **Think First**; App Store name **Chess Think First**; code module, bundle id and
-repository remain `ManualAnalysis` / `com.cybersecify.manualanalysis`.
+Display name **Think First**; App Store name **Chess Think First**; GitHub repository
+`chess-think-first`. The code module and bundle id remain `ManualAnalysis` /
+`com.cybersecify.manualanalysis`.
 
 **Objective: improve the owner's critical thinking in chess.** Everything in the app is
 judged by that: does it make you decide, or does it decide for you?

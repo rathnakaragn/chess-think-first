@@ -1,9 +1,10 @@
 # ManualAnalysis macOS — project conventions
 
 The app is called **Think First** to users (`CFBundleDisplayName`, window title, About);
-the App Store name is **Chess Think First** (decided 2026-11-19). The module, target,
-bundle id and this repository keep the name ManualAnalysis — do not rename those: the
-bundle id is where the library lives.
+the App Store name is **Chess Think First** (decided 2026-11-19). The GitHub repository
+is `rathnakaragn/chess-think-first` (renamed 2026-12-29 to match the App Store name). The
+module, target, bundle id and the local folder keep the name ManualAnalysis — do not
+rename those: the bundle id is where the library lives.
 
 Native SwiftUI macOS app (universal, macOS 14+) for analyzing your own chess games
 **by hand**: no engine, no coach, no evaluations of any kind. The point of the app is to
