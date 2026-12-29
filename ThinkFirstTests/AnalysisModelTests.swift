@@ -860,6 +860,23 @@ final class AnalysisModelTests: XCTestCase {
         XCTAssertNotNil(HelpDoc.shared.section(for: .steps), "METHOD.md is bundled with the app")
     }
 
+    func testHelpLeavesWorldchessOutWhenTheBuildDoes() throws {
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("docs/METHOD.md")
+        let markdown = try String(contentsOf: url, encoding: .utf8)
+        func mentions(_ doc: HelpDoc) -> Int {
+            (doc.intro + doc.sections.flatMap(\.blocks)).filter { $0.localizedCaseInsensitiveContains("worldchess") }.count
+        }
+        let with = HelpDoc(markdown: markdown, worldchess: true)
+        let without = HelpDoc(markdown: markdown, worldchess: false)
+        XCTAssertGreaterThan(mentions(with), 0, "the goal line is described where the build has it")
+        XCTAssertEqual(mentions(without), 0, "and nowhere in the build that leaves worldchess.com out")
+        for topic in HelpTopic.allCases {
+            XCTAssertFalse(without.section(for: topic)?.blocks.isEmpty ?? true, "\(topic.rawValue) is empty without worldchess")
+        }
+        XCTAssertEqual(mentions(HelpDoc.shared), AppConfig.worldchessEnabled ? mentions(with) : 0)
+    }
+
     func testPositionSearchFindsTranspositionsAndNextMoves() {
         let store = makeStore()
         let base = "[White \"me\"]\n[Black \"them\"]\n[TimeControl \"600\"]\n"

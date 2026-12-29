@@ -21,7 +21,9 @@ enum HelpTopic: String, CaseIterable {
     case lines = "Lines"
 }
 
-/// docs/METHOD.md, bundled with the app and split into sections.
+/// docs/METHOD.md, bundled with the app and split into sections. A paragraph that mentions
+/// worldchess is left out when worldchess.com is (the App Store build), so the help never
+/// describes something the build does not have.
 struct HelpDoc {
     struct Section: Identifiable, Equatable {
         var title: String
@@ -35,14 +37,14 @@ struct HelpDoc {
     static let shared = HelpDoc(markdown: (Bundle.main.url(forResource: "METHOD", withExtension: "md")
         .flatMap { try? String(contentsOf: $0, encoding: .utf8) }) ?? "# The method\n\nHelp text is missing from this build.")
 
-    init(markdown: String) {
+    init(markdown: String, worldchess: Bool = AppConfig.worldchessEnabled) {
         var intro: [String] = []
         var sections: [Section] = []
         var current: Section?
         var block = ""
         func flush() {
             let b = block.trimmingCharacters(in: .whitespacesAndNewlines)
-            if !b.isEmpty { if current != nil { current!.blocks.append(b) } else { intro.append(b) } }
+            if !b.isEmpty, worldchess || !b.localizedCaseInsensitiveContains("worldchess") { if current != nil { current!.blocks.append(b) } else { intro.append(b) } }
             block = ""
         }
         for raw in markdown.split(separator: "\n", omittingEmptySubsequences: false) {

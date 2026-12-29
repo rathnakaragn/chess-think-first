@@ -82,7 +82,9 @@ Games ranked for study without an engine: reviews due first, then second passes,
 
 ## Journal
 
-What the sum of your analyses says. The goal line shows your worldchess rating against Arena Grandmaster. Watch for today is the two-minute read before you play: red lights, the reason you give most and its trend, your candidate rate, the weakest line, clock losses, the next game. Below it, counts by month and opening, reasons, candidates, improvements, open questions and lessons.
+What the sum of your analyses says. Watch for today is the two-minute read before you play: red lights, the reason you give most and its trend, your candidate rate, the weakest line, clock losses, the next game. Below it, counts by month and opening, reasons, candidates, improvements, open questions and lessons.
+
+The goal line at the top shows your worldchess.com rating against Arena Grandmaster.
 
 ## Lines
 

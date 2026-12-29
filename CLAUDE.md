@@ -121,7 +121,8 @@ edit → just ci (green) → git commit (feat:/fix:) → git push → [milestone
   in `Database.save`, cascade-deleted with the game. `GameStore.sighting` is the only reader.
 - `docs/METHOD.md` is the in-app help (Help menu, ⌘?, the ? buttons): one `## ` section
   per `HelpTopic` case in `Features/Help/HelpView.swift`; a test checks every case has a
-  section. Bundled as a resource through `project.yml`; edit the Markdown, not Swift.
+  section. A paragraph that mentions worldchess is dropped from the App Store build's help
+  (`HelpDoc`), so keep such sentences in a paragraph of their own. Bundled as a resource through `project.yml`; edit the Markdown, not Swift.
 - `Core/GameStore.swift` is persistence only; the Journal queries, the Lines tree and
   position search, the goal line and the Up next ranking are extensions in
   `GameStore+Journal/Lines/Goal/Queue.swift`; `openingFamily` is `Core/OpeningFamily.swift`.

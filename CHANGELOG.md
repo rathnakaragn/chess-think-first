@@ -1,7 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.4.0 — 2026-12-29
 
+Help: the Journal's goal-line paragraph is left out of the App Store build, which has
+no goal line.
 Mac App Store readiness: `just appstore` (signed .pkg), validate and upload recipes;
 the store build leaves worldchess.com out (no row, download, refresh or goal line);
 privacy manifest; privacy policy (docs/PRIVACY.md); listing answers and reviewer notes
