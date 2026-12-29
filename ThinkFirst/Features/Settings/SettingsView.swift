@@ -79,6 +79,7 @@ private struct ProfileSettings: View {
             if AppConfig.worldchessEnabled {
                 Section {
                     TextField("Display name", text: $displayName, prompt: Text(OnlineGames.worldchessMe))
+                        .textFieldStyle(.roundedBorder)
                 } header: {
                     Text("How you appear")
                 } footer: {
@@ -105,7 +106,8 @@ private struct ProfileSettings: View {
     private func siteRow(_ site: OnlineGames.Site, _ text: Binding<String>, prompt: String) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 8) {
-                TextField(site.rawValue, text: text, prompt: Text(prompt))
+                // A visible border: in a grouped form a plain field reads as a label, not as something to type in.
+                TextField(site.rawValue, text: text, prompt: Text(prompt)).textFieldStyle(.roundedBorder)
                 Button("Check") { check(site, text.wrappedValue) }
                     .disabled(text.wrappedValue.trimmingCharacters(in: .whitespaces).isEmpty || checking.contains(site))
                 if checking.contains(site) { ProgressView().controlSize(.small) }

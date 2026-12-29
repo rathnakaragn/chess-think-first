@@ -59,9 +59,10 @@ reveal, judge, write the lesson, move on.
   by page until the page reaches games older than the newest stored one. Reports per
   site. worldchess.com takes your username or numeric id, and says so when a player's
   games are hidden.
-- **Welcome** — your chess.com / lichess usernames and worldchess player id, with
-  "Recent 50" and "Everything" (rapid games) next to each; import and paste buttons; the review that
-  is due and the game that is up next. Downloads and imports show a status bar at the
+- **Welcome** — your chess.com / lichess usernames and worldchess player id, each with a
+  Download menu (recent 50 rapid games, or everything). One main button: "Get my recent
+  games" while the library is empty (the latest 50 from each account), then the review that
+  is due or the game that is up next; import and paste buttons beside it. Downloads and imports show a status bar at the
   bottom of the window with a Cancel button, and the outcome stays until dismissed.
 - **Undo** — ⌘Z reverses any discrete edit: a played move, a deleted or promoted
   line, a verdict, a tag, a critical flag, a candidate, a protocol step, the status.

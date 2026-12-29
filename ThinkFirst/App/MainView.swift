@@ -170,71 +170,7 @@ struct WelcomeView: View {
             )
             .font(.title3).foregroundStyle(.secondary)
 
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(spacing: 8) {
-                    Text("Your rapid games").font(.headline)
-                    Text("other time controls are left out").font(.caption).foregroundStyle(.secondary)
-                }
-                siteRow(.chesscom, $chesscomUser, prompt: "chess.com username")
-                siteRow(.lichess, $lichessUser, prompt: "lichess username")
-                if AppConfig.worldchessEnabled {
-                    siteRow(.worldchess, $worldchessId, prompt: "worldchess.com username (the @name) or player id")
-                }
-                HStack(spacing: 12) {
-                    Button {
-                        importer.refresh(chesscom: chesscomUser, lichess: lichessUser, worldchess: worldchessId)
-                    } label: {
-                        Label("Refresh", systemImage: "arrow.clockwise")
-                    }
-                    .help("Fetch games newer than the library holds, from every site set above (⌘R)")
-                    .disabled(
-                        [chesscomUser, lichessUser, AppConfig.worldchessEnabled ? worldchessId : ""].allSatisfy {
-                            $0.trimmingCharacters(in: .whitespaces).isEmpty
-                        })
-                    Button {
-                        importer.openFiles()
-                    } label: {
-                        Label("Import PGN files…", systemImage: "doc.badge.plus")
-                    }
-                    Button {
-                        importer.pasteFromClipboard()
-                    } label: {
-                        Label("Paste PGN", systemImage: "doc.on.clipboard")
-                    }
-                    Text("or drop PGN files on the sidebar").font(.caption).foregroundStyle(.secondary)
-                }
-                .disabled(importer.busy)
-                .padding(.top, 4)
-                if store.count == 0 {
-                    HStack(spacing: 8) {
-                        Button {
-                            importer.importSample()
-                        } label: {
-                            Label("Try a sample game", systemImage: "play.circle")
-                        }
-                        Text("no games to hand? Morphy's Opera Game, 1858 — delete it once yours are in").font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                    .disabled(importer.busy)
-                }
-            }
-            .card()
-
-            if !store.redLights.isEmpty {
-                VStack(alignment: .leading, spacing: 6) {
-                    Label("Before you play", systemImage: "octagon.fill").font(.headline).foregroundStyle(Theme.error)
-                    ForEach(store.redLights.prefix(6)) { r in
-                        HStack(alignment: .top, spacing: 6) {
-                            Text("•").foregroundStyle(.secondary)
-                            Text(r.text).font(.callout)
-                            if let o = r.opening { Text("(\(o))").font(.caption).foregroundStyle(.secondary) }
-                        }
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .card()
-            }
-
+            // With games in the library the question is what to do next: that button comes first.
             if !store.dueReviews().isEmpty {
                 let due = store.dueReviews()
                 Button {
@@ -264,6 +200,75 @@ struct WelcomeView: View {
                 .help(next.reasons.joined(separator: " · "))
             }
 
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 8) {
+                    Text("Your rapid games").font(.headline)
+                    Text("other time controls are left out").font(.caption).foregroundStyle(.secondary)
+                }
+                siteRow(.chesscom, $chesscomUser, prompt: "chess.com username")
+                siteRow(.lichess, $lichessUser, prompt: "lichess username")
+                if AppConfig.worldchessEnabled {
+                    siteRow(.worldchess, $worldchessId, prompt: "worldchess.com username (the @name) or player id")
+                }
+                if store.count == 0 {
+                    // Nothing in the library yet: one obvious first step, the rest beside it.
+                    HStack(spacing: 10) {
+                        Button {
+                            importer.downloadRecent(chesscom: chesscomUser, lichess: lichessUser, worldchess: worldchessId)
+                        } label: {
+                            Label("Get my recent games", systemImage: "arrow.down.circle")
+                        }
+                        .controlSize(.large)
+                        .buttonStyle(.borderedProminent)
+                        .disabled(noAccount)
+                        .help("The latest 50 rapid games from each account above")
+                        Text(noAccount ? "type a username above first" : "the latest 50 rapid games from each account above")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                    .disabled(importer.busy)
+                    .padding(.top, 4)
+                    HStack(spacing: 12) {
+                        Text("or").font(.caption).foregroundStyle(.secondary)
+                        Button { importer.openFiles() } label: { Label("Import PGN files…", systemImage: "doc.badge.plus") }
+                        Button { importer.pasteFromClipboard() } label: { Label("Paste PGN", systemImage: "doc.on.clipboard") }
+                        Button { importer.importSample() } label: { Label("Try a sample game", systemImage: "play.circle") }
+                            .help("Morphy's Opera Game, 1858. Delete it once your own games are in.")
+                    }
+                    .disabled(importer.busy)
+                } else {
+                    HStack(spacing: 12) {
+                        Button {
+                            importer.refresh(chesscom: chesscomUser, lichess: lichessUser, worldchess: worldchessId)
+                        } label: {
+                            Label("Refresh", systemImage: "arrow.clockwise")
+                        }
+                        .help("Fetch games newer than the library holds, from every site set above (⌘R)")
+                        .disabled(noAccount)
+                        Button { importer.openFiles() } label: { Label("Import PGN files…", systemImage: "doc.badge.plus") }
+                        Button { importer.pasteFromClipboard() } label: { Label("Paste PGN", systemImage: "doc.on.clipboard") }
+                        Text("or drop PGN files on the sidebar").font(.caption).foregroundStyle(.secondary)
+                    }
+                    .disabled(importer.busy)
+                    .padding(.top, 4)
+                }
+            }
+            .card()
+
+            if !store.redLights.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    Label("Before you play", systemImage: "octagon.fill").font(.headline).foregroundStyle(Theme.error)
+                    ForEach(store.redLights.prefix(6)) { r in
+                        HStack(alignment: .top, spacing: 6) {
+                            Text("•").foregroundStyle(.secondary)
+                            Text(r.text).font(.callout)
+                            if let o = r.opening { Text("(\(o))").font(.caption).foregroundStyle(.secondary) }
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .card()
+            }
+
             VStack(alignment: .leading, spacing: 8) {
                 Text("The loop").font(.headline)
                 ForEach(Array(ChecklistStep.allCases.enumerated()), id: \.element) { i, step in
@@ -287,13 +292,29 @@ struct WelcomeView: View {
         .frame(maxWidth: .infinity)
     }
 
+    /// No account name typed yet, so there is nothing to download from.
+    private var noAccount: Bool {
+        [chesscomUser, lichessUser, AppConfig.worldchessEnabled ? worldchessId : ""].allSatisfy {
+            $0.trimmingCharacters(in: .whitespaces).isEmpty
+        }
+    }
+
     private func siteRow(_ site: OnlineGames.Site, _ text: Binding<String>, prompt: String) -> some View {
         HStack(spacing: 8) {
             Text(site.rawValue).frame(width: 110, alignment: .trailing).foregroundStyle(.secondary)
             TextField(prompt, text: text).textFieldStyle(.roundedBorder).frame(maxWidth: 260)
-            Button("Recent 50") { importer.download(site: site, identifier: text.wrappedValue, all: false) }
-            Button("Everything") { importer.download(site: site, identifier: text.wrappedValue, all: true) }
+                .accessibilityLabel("\(site.rawValue) username")
+            // One menu per account, as in Settings, so the row does not compete with the main button.
+            Menu {
+                Button("Recent 50 rapid games") { importer.download(site: site, identifier: text.wrappedValue, all: false) }
+                Button("Everything (all rapid games)") { importer.download(site: site, identifier: text.wrappedValue, all: true) }
+            } label: {
+                Label("Download", systemImage: "arrow.down.circle")
+            }
+            .menuStyle(.borderedButton)
+            .fixedSize()
+            .disabled(importer.busy || text.wrappedValue.trimmingCharacters(in: .whitespaces).isEmpty)
+            .help("Download this account's rapid games into the library")
         }
-        .disabled(importer.busy || text.wrappedValue.trimmingCharacters(in: .whitespaces).isEmpty)
     }
 }

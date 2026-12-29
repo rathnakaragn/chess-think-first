@@ -115,6 +115,17 @@ final class ImportController {
     }
 
     func refresh(chesscom: String, lichess: String, worldchess: String) {
+        fetchEach(chesscom: chesscom, lichess: lichess, worldchess: worldchess, recentOnly: false)
+    }
+
+    /// The first download from the welcome page: the latest 50 rapid games from every site
+    /// with an identifier set, in one go. A refresh would pull the whole history into an
+    /// empty library, which is a long first wait.
+    func downloadRecent(chesscom: String, lichess: String, worldchess: String) {
+        fetchEach(chesscom: chesscom, lichess: lichess, worldchess: worldchess, recentOnly: true)
+    }
+
+    private func fetchEach(chesscom: String, lichess: String, worldchess: String, recentOnly: Bool) {
         let sites: [(OnlineGames.Site, String)] = [
             (.chesscom, chesscom), (.lichess, lichess), (.worldchess, worldchess),
         ]
@@ -129,14 +140,16 @@ final class ImportController {
         run {
             var report: [String] = []
             for (site, identifier) in sites {
-                self.progress = "Checking \(site.rawValue) for new games…"
+                self.progress = recentOnly ? "Contacting \(site.rawValue)…" : "Checking \(site.rawValue) for new games…"
                 do {
                     let known = self.store.existingFingerprints()
                     // No cap on a refresh: the stop rules (known game, month unchanged, older
                     // than the newest stored) end it. A cap would drop games for good.
+                    // The recent download is the opposite: a cap of 50 and no stop rules.
                     let pgn = try await OnlineGames.fetchPGN(
-                        site: site, identifier: identifier, max: nil, knownLinks: known,
-                        stopAtKnown: true, since: self.store.newestDate(source: site.rawValue)
+                        site: site, identifier: identifier, max: recentOnly ? 50 : nil,
+                        knownLinks: recentOnly && site != .worldchess ? [] : known,
+                        stopAtKnown: !recentOnly, since: recentOnly ? nil : self.store.newestDate(source: site.rawValue)
                     ) { [weak self] line in
                         self?.progress = line
                     }

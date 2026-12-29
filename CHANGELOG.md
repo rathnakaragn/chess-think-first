@@ -17,6 +17,10 @@ buttons appear only where they apply. Up next rows list every reason, wrapped, i
 of four and a hover.
 Journal scores (By opening, Lines) are coloured only from five games on: green at 55%,
 red under 45%. Up next has a key for its chip colours.
+Welcome: one main button. With an empty library it is “Get my recent games” (the latest
+50 from each account); with games it is the review or Up next button, now above the
+import card. Each account row has one Download menu instead of two buttons. Settings:
+the account name fields have a border so they read as fields.
 
 ## 0.4.0 — 2026-12-29
 

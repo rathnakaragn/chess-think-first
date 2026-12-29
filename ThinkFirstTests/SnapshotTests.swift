@@ -56,6 +56,9 @@ final class SnapshotTests: XCTestCase {
         _ = try snapshot(HelpView(doc: HelpDoc(markdown: try String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("docs/METHOD.md"), encoding: .utf8))).frame(width: 820, height: 600), size: CGSize(width: 820, height: 600), name: "help")
         _ = try snapshot(WelcomeView(store: store, importer: importer, open: { _ in }).frame(width: 900, height: 700),
                          size: CGSize(width: 900, height: 700), name: "welcome")
+        let empty = GameStore(inMemory: true)
+        _ = try snapshot(WelcomeView(store: empty, importer: ImportController(store: empty), open: { _ in }).frame(width: 900, height: 700),
+                         size: CGSize(width: 900, height: 700), name: "welcome-empty")
         let library = LibraryModel()
         _ = try snapshot(NavigationSplitView { LibrarySidebar(selection: .constant(nil), store: store, library: library, importer: importer) } detail: { Text("detail") }
                             .frame(width: 900, height: 700), size: CGSize(width: 900, height: 700), name: "sidebar")
