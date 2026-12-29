@@ -14,6 +14,15 @@ enum Theme {
     static let fill = Color.primary.opacity(0.08)
     static let hairline = Color.primary.opacity(0.09)
 
+    /// A score says nothing over a handful of games, so it is coloured only from this many on.
+    static let scoreSampleMin = 5
+
+    /// Green from 55%, red under 45%, plain between; grey while the sample is too small to mean anything.
+    static func scoreColor(pct: Int, games: Int) -> Color {
+        guard games >= scoreSampleMin else { return .secondary }
+        return pct >= 55 ? praise : pct < 45 ? error : .primary
+    }
+
     static let cardRadius: CGFloat = 10
     static let sectionSpacing: CGFloat = 16
 }

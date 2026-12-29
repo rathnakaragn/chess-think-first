@@ -14,7 +14,15 @@ struct QueueView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     HStack { Text("Up next").font(.title2.weight(.semibold)); HelpButton(topic: .upNext) }
                     Text(explainer).font(.callout).foregroundStyle(.secondary)
-
+                    // What the chip colours mean; `chipColor` below decides which reason gets which.
+                    FlowLayout(spacing: 14, lineSpacing: 4) {
+                        legend(Theme.error, "comes first")
+                        legend(Theme.accent, "already started")
+                        legend(Theme.praise, "counts for studying it")
+                        legend(Theme.critical, "counts against")
+                        legend(.secondary, "for information")
+                    }
+                    .padding(.top, 4)
                 }
                 if entries.isEmpty {
                     ContentUnavailableView("Nothing waiting", systemImage: "checkmark.seal",
@@ -63,6 +71,14 @@ struct QueueView: View {
 
     private var explainer: String {
         "Spaced reviews first, then second passes, then games ranked by what is likely to teach you something, judged without an engine: decided on the board rather than on the clock, 25–60 moves, an opponent within reach, where you spent time thinking, where material swung, in the openings you play most, played recently. Losses first. Each row lists all of its reasons."
+    }
+
+    private func legend(_ color: Color, _ meaning: String) -> some View {
+        HStack(spacing: 5) {
+            Circle().fill(color).frame(width: 8, height: 8)
+            Text(meaning).font(.caption).foregroundStyle(.secondary)
+        }
+        .accessibilityElement(children: .combine)
     }
 
     private func chipColor(_ reason: String) -> Color {

@@ -78,7 +78,7 @@ Three, ten and thirty days after a game is marked analyzed, it comes back at its
 
 ## Up next
 
-Games ranked for study without an engine: reviews due first, then second passes, then games judged likely to teach something: decided on the board rather than the clock, 25–60 moves, an opponent within reach, long thinks, material swings, your main openings, recent, losses first. Each row shows its reasons. Nothing in the ranking looks at the quality of the moves; that is your job.
+Games ranked for study without an engine: reviews due first, then second passes, then games judged likely to teach something: decided on the board rather than the clock, 25–60 moves, an opponent within reach, long thinks, material swings, your main openings, recent, losses first. Each row lists its reasons, coloured: red comes first (a loss, a review due), blue is already started, green counts for studying the game, orange counts against, grey is for information. Nothing in the ranking looks at the quality of the moves; that is your job.
 
 ## Journal
 
@@ -88,4 +88,4 @@ The goal line at the top shows your worldchess.com rating against Arena Grandmas
 
 ## Lines
 
-Your repertoire as a tree: the first moves of your games stacked together, so each branch carries a count and your score instead of a single result. A branch that scores badly over ten or more games is where to look. The score counts the whole game, so a bad score may mean the line is bad or that you play it badly; the tree points, you investigate.
+Your repertoire as a tree: the first moves of your games stacked together, so each branch carries a count and your score instead of a single result. A branch that scores badly over ten or more games is where to look. Scores are coloured from five games on (green at 55% or more, red under 45%); fewer games say nothing yet. The score counts the whole game, so a bad score may mean the line is bad or that you play it badly; the tree points, you investigate.

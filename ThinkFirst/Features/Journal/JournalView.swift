@@ -432,7 +432,7 @@ struct JournalView: View {
                         GridRow {
                             Text(o.family).lineLimit(1)
                             Text(o.games.formatted())
-                            Text("\(o.scorePct)%").foregroundStyle(o.scorePct >= 50 ? Theme.praise : Theme.error)
+                            Text("\(o.scorePct)%").foregroundStyle(Theme.scoreColor(pct: o.scorePct, games: o.games))
                             Text("\(o.wins) / \(o.losses)")
                             Text(o.analyzed.formatted())
                             Text(o.mistakes.formatted())
@@ -442,7 +442,7 @@ struct JournalView: View {
                     }
                 }
                 Text(
-                    "Score counts a draw as half. Mistakes are your own ? and ?? verdicts on your moves; the reason is the tag you gave most often in that opening."
+                    "Score counts a draw as half, and is coloured from \(Theme.scoreSampleMin) games on: green at 55% or more, red under 45%. Mistakes are your own ? and ?? verdicts on your moves; the reason is the tag you gave most often in that opening."
                 )
                 .font(.caption).foregroundStyle(.secondary)
             }
@@ -496,9 +496,7 @@ struct JournalView: View {
                         Text(node.games.formatted()).font(.callout.monospacedDigit()).frame(
                             width: 56, alignment: .trailing)
                         Text("\(node.scorePct)%").font(.callout.monospacedDigit().weight(.medium))
-                            .foregroundStyle(
-                                node.scorePct >= 55 ? Theme.praise : node.scorePct < 45 ? Theme.error : Color.primary
-                            )
+                            .foregroundStyle(Theme.scoreColor(pct: node.scorePct, games: node.games))
                             .frame(width: 48, alignment: .trailing)
                         Text("\(node.wins) / \(node.draws) / \(node.losses)").font(.caption.monospacedDigit())
                             .foregroundStyle(.secondary)

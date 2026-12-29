@@ -442,6 +442,15 @@ final class AnalysisModelTests: XCTestCase {
         XCTAssertTrue(m.clockStory?.hasSuffix("time pressure") ?? false)
     }
 
+    func testScoresAreColouredOnlyFromFiveGames() {
+        XCTAssertEqual(Theme.scoreColor(pct: 0, games: 1), .secondary, "one lost game is not a red opening")
+        XCTAssertEqual(Theme.scoreColor(pct: 100, games: 4), .secondary)
+        XCTAssertEqual(Theme.scoreColor(pct: 0, games: 5), Theme.error)
+        XCTAssertEqual(Theme.scoreColor(pct: 44, games: 20), Theme.error)
+        XCTAssertEqual(Theme.scoreColor(pct: 50, games: 20), .primary)
+        XCTAssertEqual(Theme.scoreColor(pct: 55, games: 20), Theme.praise)
+    }
+
     func testMistakeTagsRoundTripAndGroups() {
         XCTAssertEqual(MistakeTag.tags(in: .thinking).count, 6)
         XCTAssertEqual(MistakeTag(rawValue: "impatience")?.label, "Impulsive / rushed")

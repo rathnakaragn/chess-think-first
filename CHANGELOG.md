@@ -15,6 +15,8 @@ The buttons under the board show their names when there is room (Next decision, 
 line, Alternative, Critical, Revisit) and all have VoiceOver names; the two variation
 buttons appear only where they apply. Up next rows list every reason, wrapped, instead
 of four and a hover.
+Journal scores (By opening, Lines) are coloured only from five games on: green at 55%,
+red under 45%. Up next has a key for its chip colours.
 
 ## 0.4.0 — 2026-12-29
 
