@@ -29,6 +29,8 @@ targets:
       - path: ManualAnalysis
       - path: docs/METHOD.md
         buildPhase: resources
+      - path: docs/ACKNOWLEDGEMENTS.md
+        buildPhase: resources
     dependencies:
       - package: GRDB
     entitlements:

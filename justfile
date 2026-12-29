@@ -86,6 +86,35 @@ notarize build_number: (archive build_number)
     mnt="$(hdiutil attach -nobrowse -readonly "$(ls -t dist/ManualAnalysis-*-{{ build_number }}.dmg | head -1)" | grep -o '/Volumes/.*' | head -1)"; \
     spctl -a -vv -t exec "$mnt/{{ app }}" 2>&1 | tail -2; hdiutil detach "$mnt" -quiet
 
+# ---- Mac App Store ----
+appstore_dir := "/tmp/ManualAnalysis-appstore"
+
+# Needs the same .env keys as `notarize`; Xcode creates the Apple Distribution
+# certificate and the provisioning profile on first use. Nothing is uploaded.
+# Mac App Store build: archive and export a signed .pkg → /tmp/ManualAnalysis-appstore
+appstore build_number: (archive build_number)
+    rm -rf {{ appstore_dir }} && mkdir -p {{ appstore_dir }}
+    xcodebuild -exportArchive \
+      -archivePath {{ archive }} \
+      -exportPath {{ appstore_dir }} \
+      -exportOptionsPlist ExportOptions-AppStore.plist \
+      -allowProvisioningUpdates \
+      -authenticationKeyPath "$(eval echo {{ asc_key }})" \
+      -authenticationKeyID {{ asc_key_id }} -authenticationKeyIssuerID {{ asc_issuer }} \
+      -quiet
+    @ls {{ appstore_dir }}/*.pkg
+
+# Check the exported .pkg with App Store Connect without uploading it
+appstore-validate:
+    xcrun altool --validate-app -f "$(ls {{ appstore_dir }}/*.pkg | head -1)" -t macos \
+      --apiKey {{ asc_key_id }} --apiIssuer {{ asc_issuer }}
+
+# Submitting for review is done on the App Store Connect site afterwards.
+# Upload the exported .pkg to App Store Connect
+appstore-upload:
+    xcrun altool --upload-app -f "$(ls {{ appstore_dir }}/*.pkg | head -1)" -t macos \
+      --apiKey {{ asc_key_id }} --apiIssuer {{ asc_issuer }}
+
 # Wrap an .app in a DMG with an Applications shortcut → dist/ManualAnalysis-<version>-<build>.dmg
 dmg-from app_path build_number:
     rm -rf {{ devid_dir }}/dmg && mkdir -p {{ devid_dir }}/dmg dist

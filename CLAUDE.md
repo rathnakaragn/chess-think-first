@@ -146,6 +146,15 @@ edit → just ci (green) → git commit (feat:/fix:) → git push → [milestone
   request sends `Accept: */*`. A live check exists:
   `TEST_RUNNER_MA_LIVE_WORLDCHESS=<player id> just test` runs
   `OnlineGamesTests.testLiveWorldchessDownload` against the site (skipped otherwise).
+- Mac App Store: `just appstore <build>` exports a signed `.pkg` with
+  `ExportOptions-AppStore.plist`; `appstore-validate` / `appstore-upload` send it.
+  `docs/APP_STORE.md` holds the listing answers and the reviewer notes;
+  `docs/PRIVACY.md` is the privacy policy the listing links to;
+  `ManualAnalysis/PrivacyInfo.xcprivacy` is the privacy manifest (UserDefaults only).
+- `docs/ACKNOWLEDGEMENTS.md` (piece set, GRDB) is bundled and shown in Settings → About;
+  add a section there when a dependency or an asset with a licence is added.
+- `Core/SampleGame.swift` is a public-domain game offered on the welcome screen only
+  while the library is empty, so the app can be tried (and reviewed) with no account.
 - Notarization reads `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_KEY_PATH` from a `.env`
   next to the justfile (gitignored; `.env.example` shows the shape).
 - Signing: team `SC273R5D22`, bundle `com.cybersecify.manualanalysis`, App Sandbox +

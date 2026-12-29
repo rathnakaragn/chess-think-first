@@ -29,7 +29,11 @@ just ci            # generate → build → test (pre-push gate)
 just release       # Release build into ./dist/ManualAnalysis.app
 just notarize 1    # Developer ID build, notarized, as dist/ManualAnalysis-<ver>-1.dmg — installs anywhere
 just dmg 1         # quick DMG of a Release build (this Mac only; elsewhere right-click → Open)
+just appstore 1    # Mac App Store build: signed .pkg in /tmp/ManualAnalysis-appstore (no upload)
 ```
+
+Submitting to the Mac App Store is described in [docs/APP_STORE.md](docs/APP_STORE.md);
+the privacy policy is [docs/PRIVACY.md](docs/PRIVACY.md).
 
 or `open ManualAnalysis.xcodeproj` after generating.
 
@@ -226,3 +230,11 @@ Notes:
 - `[%eval]` and other engine tags in imported PGNs are dropped on import. There is no
   engine in the app and none will be added — see `CLAUDE.md`.
 - Sandboxed (`network.client`, `files.user-selected.read-write`); hardened runtime on.
+
+## Credits
+
+Chess pieces by Colin M.L. Burnett (Wikimedia Commons), used under the 3-clause BSD
+licence. SQLite storage by [GRDB.swift](https://github.com/groue/GRDB.swift) (MIT). The
+full notices are in [docs/ACKNOWLEDGEMENTS.md](docs/ACKNOWLEDGEMENTS.md), which ships
+inside the app (Settings → About). Think First is not affiliated with chess.com, lichess,
+worldchess.com or ChessDojo.

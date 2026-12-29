@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+Mac App Store readiness: `just appstore` (signed .pkg), validate and upload recipes;
+privacy manifest; privacy policy (docs/PRIVACY.md); listing answers and reviewer notes
+(docs/APP_STORE.md).
+Acknowledgements in Settings → About: the piece set (Colin M.L. Burnett, BSD) and
+GRDB.swift (MIT), with the licence texts bundled.
+"Try a sample game" on the welcome screen while the library is empty.
+Pre-commit hooks and swift-format config. GitHub repository renamed chess-think-first.
+
 ## 0.3.0 — 2026-11-20
 
 Review pass: load errors shown, backup before purge off the main thread, a savepoint

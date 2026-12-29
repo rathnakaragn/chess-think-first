@@ -42,14 +42,18 @@ private struct ProfileSettings: View {
             } header: {
                 Text("Your accounts")
             } footer: {
-                Text("Public profiles, read without logging in. A game's side is yours when one of these names is a player. Only rapid games are kept.")
-                    .font(.caption).foregroundStyle(.secondary)
+                Text(
+                    "Public profiles, read without logging in. A game's side is yours when one of these names is a player. Only rapid games are kept."
+                )
+                .font(.caption).foregroundStyle(.secondary)
             }
             Section {
                 HStack(spacing: 10) {
                     Button {
                         importer.refresh(chesscom: chesscomUser, lichess: lichessUser, worldchess: worldchessId)
-                    } label: { Label("Refresh — new games from every site", systemImage: "arrow.clockwise") }
+                    } label: {
+                        Label("Refresh — new games from every site", systemImage: "arrow.clockwise")
+                    }
                     .disabled(importer.busy || !AppConfig.identity.hasAnySite)
                     if importer.busy {
                         Button("Cancel") { importer.cancel() }
@@ -64,22 +68,27 @@ private struct ProfileSettings: View {
             } header: {
                 Text("Downloads")
             } footer: {
-                Text("Each account row above has a Download menu: the recent 50 rapid games, or everything. Refresh asks every site only for games newer than the library holds. ⌘R does the same from the main window.")
-                    .font(.caption).foregroundStyle(.secondary)
+                Text(
+                    "Each account row above has a Download menu: the recent 50 rapid games, or everything. Refresh asks every site only for games newer than the library holds. ⌘R does the same from the main window."
+                )
+                .font(.caption).foregroundStyle(.secondary)
             }
             Section {
                 TextField("Display name", text: $displayName, prompt: Text(OnlineGames.worldchessMe))
             } header: {
                 Text("How you appear")
             } footer: {
-                Text("worldchess.com games carry real names, not usernames; yours is replaced with this so your side is always recognised. Leave empty for “\(OnlineGames.worldchessMe)”.")
-                    .font(.caption).foregroundStyle(.secondary)
+                Text(
+                    "worldchess.com games carry real names, not usernames; yours is replaced with this so your side is always recognised. Leave empty for “\(OnlineGames.worldchessMe)”."
+                )
+                .font(.caption).foregroundStyle(.secondary)
             }
             Section("In the library") {
                 let counts = Dictionary(grouping: store.summaries, by: \.siteLabel).mapValues(\.count)
                 ForEach(counts.keys.sorted(), id: \.self) { site in
                     LabeledContent(site == "pgn" || site == "paste" ? "PGN files" : site) {
-                        Text("\(counts[site]!.formatted()) rapid game\(counts[site]! == 1 ? "" : "s")").monospacedDigit()
+                        Text("\(counts[site]!.formatted()) rapid game\(counts[site]! == 1 ? "" : "s")")
+                            .monospacedDigit()
                     }
                 }
                 if store.summaries.isEmpty { Text("Nothing yet.").foregroundStyle(.secondary) }
@@ -96,8 +105,12 @@ private struct ProfileSettings: View {
                     .disabled(text.wrappedValue.trimmingCharacters(in: .whitespaces).isEmpty || checking.contains(site))
                 if checking.contains(site) { ProgressView().controlSize(.small) }
                 Menu {
-                    Button("Recent 50 rapid games") { importer.download(site: site, identifier: text.wrappedValue, all: false) }
-                    Button("Everything (all rapid games)") { importer.download(site: site, identifier: text.wrappedValue, all: true) }
+                    Button("Recent 50 rapid games") {
+                        importer.download(site: site, identifier: text.wrappedValue, all: false)
+                    }
+                    Button("Everything (all rapid games)") {
+                        importer.download(site: site, identifier: text.wrappedValue, all: true)
+                    }
                 } label: {
                     Label("Download", systemImage: "arrow.down.circle")
                 }
@@ -119,8 +132,9 @@ private struct ProfileSettings: View {
         status[site] = nil
         Task {
             defer { checking.remove(site) }
-            do { status[site] = try await OnlineGames.verify(site: site, identifier: identifier) }
-            catch { status[site] = "✕ " + error.localizedDescription }
+            do { status[site] = try await OnlineGames.verify(site: site, identifier: identifier) } catch {
+                status[site] = "✕ " + error.localizedDescription
+            }
         }
     }
 }
@@ -141,9 +155,11 @@ private struct AnalysisSettings: View {
             } header: {
                 Text("Goal")
             } footer: {
-                Text("Shown at the top of the Journal from the ratings on your worldchess.com games. FIDE Online Arena titles: ACM 1100, AFM 1400, AIM 1700, AGM 2000, each held for 50 rapid games."
-                     + (AppConfig.goalTitle.map { " Yours is \($0)." } ?? ""))
-                    .font(.caption).foregroundStyle(.secondary)
+                Text(
+                    "Shown at the top of the Journal from the ratings on your worldchess.com games. FIDE Online Arena titles: ACM 1100, AFM 1400, AIM 1700, AGM 2000, each held for 50 rapid games."
+                        + (AppConfig.goalTitle.map { " Yours is \($0)." } ?? "")
+                )
+                .font(.caption).foregroundStyle(.secondary)
             }
             Section {
                 Toggle("Check for new games when the app opens (once a day)", isOn: $autoRefresh)
@@ -162,11 +178,15 @@ private struct AnalysisSettings: View {
             } header: {
                 Text("Questions timer")
             } footer: {
-                Text("The book suggests 45–75 minutes for one or two questions at 1400–1600; a rapid game sits at the lower end. The timer turns orange past this.")
-                    .font(.caption).foregroundStyle(.secondary)
+                Text(
+                    "The book suggests 45–75 minutes for one or two questions at 1400–1600; a rapid game sits at the lower end. The timer turns orange past this."
+                )
+                .font(.caption).foregroundStyle(.secondary)
             }
             Section {
-                LabeledContent("Timer") { Text("starts on your first edit; pauses after \(AnalysisModel.idleMinutes) minutes without one") }
+                LabeledContent("Timer") {
+                    Text("starts on your first edit; pauses after \(AnalysisModel.idleMinutes) minutes without one")
+                }
                 LabeledContent("Spaced review") { Text("3, 10 and 30 days after a game is marked analyzed") }
                 LabeledContent("Red lights") { Text("general ones everywhere; an opening's when a game in it opens") }
             } header: {
@@ -195,11 +215,17 @@ private struct NotesSettings: View {
             } header: {
                 Text("Templates")
             } footer: {
-                Text("What the Template button inserts into an empty note. Markdown: ## heading, - list, **bold**, _italic_, `code`. Leave empty for the built-in headings.")
-                    .font(.caption).foregroundStyle(.secondary)
+                Text(
+                    "What the Template button inserts into an empty note. Markdown: ## heading, - list, **bold**, _italic_, `code`. Leave empty for the built-in headings."
+                )
+                .font(.caption).foregroundStyle(.secondary)
             }
             Section("Editor") {
-                LabeledContent("Keys") { Text("⌘B bold · ⌘I italic · ⌘← ⌘→ step the board · ⌘⇧N large editor · Return on the board focuses the note") }
+                LabeledContent("Keys") {
+                    Text(
+                        "⌘B bold · ⌘I italic · ⌘← ⌘→ step the board · ⌘⇧N large editor · Return on the board focuses the note"
+                    )
+                }
             }
         }
         .formStyle(.grouped)
@@ -213,13 +239,21 @@ private struct NotesSettings: View {
 }
 
 private struct AboutSettings: View {
+    /// docs/ACKNOWLEDGEMENTS.md, bundled with the app: the licences of what it is built on.
+    static let acknowledgements: String =
+        (Bundle.main.url(forResource: "ACKNOWLEDGEMENTS", withExtension: "md")
+            .flatMap { try? String(contentsOf: $0, encoding: .utf8) })
+        ?? "The acknowledgements are missing from this build."
+
     let store: GameStore
 
     var body: some View {
         Form {
             Section {
                 LabeledContent("Version") {
-                    Text("\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?") (\(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?"))")
+                    Text(
+                        "\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?") (\(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?"))"
+                    )
                 }
                 LabeledContent("Library") {
                     HStack {
@@ -233,7 +267,11 @@ private struct AboutSettings: View {
                 LabeledContent("Backups") {
                     let b = store.backups()
                     HStack {
-                        Text(b.isEmpty ? "none yet" : "\(b.count) daily cop\(b.count == 1 ? "y" : "ies"), latest \(b.first?.lastPathComponent.replacingOccurrences(of: "library-", with: "").replacingOccurrences(of: ".sqlite", with: "") ?? "")")
+                        Text(
+                            b.isEmpty
+                                ? "none yet"
+                                : "\(b.count) daily cop\(b.count == 1 ? "y" : "ies"), latest \(b.first?.lastPathComponent.replacingOccurrences(of: "library-", with: "").replacingOccurrences(of: ".sqlite", with: "") ?? "")"
+                        )
                         Button("Show in Finder") {
                             NSWorkspace.shared.activateFileViewerSelecting([b.first ?? store.backupsDirectory])
                         }
@@ -242,12 +280,31 @@ private struct AboutSettings: View {
                 }
             }
             Section {
-                Text("Objective: improve your critical thinking in chess. Think First never evaluates a position — no engine, no coach, no eval bar; `[%eval]` tags are dropped on import — because the judgment has to be yours for the thinking to improve. The method follows “How to Analyze Your Games — A ChessDojo Guide”, scaled to rapid games at 1400–1600.")
-                    .font(.callout)
+                Text(
+                    "Objective: improve your critical thinking in chess. Think First never evaluates a position — no engine, no coach, no eval bar; `[%eval]` tags are dropped on import — because the judgment has to be yours for the thinking to improve. The method follows “How to Analyze Your Games — A ChessDojo Guide”, scaled to rapid games at 1400–1600."
+                )
+                .font(.callout)
             }
             Section {
-                Text("Network is used only to download your own games from chess.com, lichess and worldchess.com, and only when you ask. Nothing is uploaded, synced or sent anywhere.")
-                    .font(.caption).foregroundStyle(.secondary)
+                Text(
+                    "Network is used only to download your own games from chess.com, lichess and worldchess.com, and only when you ask. Nothing is uploaded, synced or sent anywhere."
+                )
+                .font(.caption).foregroundStyle(.secondary)
+            }
+            Section {
+                DisclosureGroup("Acknowledgements") {
+                    ScrollView {
+                        Text(Self.acknowledgements)
+                            .font(.caption).foregroundStyle(.secondary)
+                            .textSelection(.enabled)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .frame(height: 220)
+                }
+                Text(
+                    "Chess pieces by Colin M.L. Burnett (BSD licence). Storage by GRDB.swift (MIT licence). Not affiliated with chess.com, lichess, worldchess.com or ChessDojo."
+                )
+                .font(.caption).foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)

@@ -52,7 +52,9 @@ struct MainView: View {
         .onChange(of: selection, initial: true) { _, new in
             if case .game(let id) = new {
                 if model?.game.id != id {
-                    model = store.load(id).map { AnalysisModel(game: $0, store: store, hideFuture: hideFutureByDefault) }
+                    model = store.load(id).map {
+                        AnalysisModel(game: $0, store: store, hideFuture: hideFutureByDefault)
+                    }
                 }
             } else {
                 model = nil
@@ -67,12 +69,20 @@ struct MainView: View {
                 model.refresh(from: g)
             }
         }
-        .onChange(of: store.notice, initial: true) { _, n in if let n { importer.message = n; store.notice = nil } }
+        .onChange(of: store.notice, initial: true) { _, n in
+            if let n {
+                importer.message = n
+                store.notice = nil
+            }
+        }
         .alert("The library could not be opened", isPresented: $showLoadError) {
             Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([store.dbURL]) }
             Button("Quit", role: .cancel) { NSApplication.shared.terminate(nil) }
         } message: {
-            Text((store.loadError ?? "") + "\n\nNothing can be saved until this is fixed. Today's backup, if any, is in the backups folder next to the library.")
+            Text(
+                (store.loadError ?? "")
+                    + "\n\nNothing can be saved until this is fixed. Today's backup, if any, is in the backups folder next to the library."
+            )
         }
         .onAppear { showLoadError = store.loadError != nil }
         .onReceive(NotificationCenter.default.publisher(for: .openPGNFiles)) { note in
@@ -84,21 +94,31 @@ struct MainView: View {
         .task {
             // Once a day, on launch: ask every site for new games. Nothing else happens by itself.
             let last = UserDefaults.standard.object(forKey: AppConfig.lastAutoRefreshKey) as? Date
-            guard AppConfig.autoRefresh, AppConfig.identity.hasAnySite, AppConfig.autoRefreshDue(last: last), !importer.busy else { return }
+            guard AppConfig.autoRefresh, AppConfig.identity.hasAnySite, AppConfig.autoRefreshDue(last: last),
+                !importer.busy
+            else { return }
             UserDefaults.standard.set(Date(), forKey: AppConfig.lastAutoRefreshKey)
             importer.refresh(identity: AppConfig.identity)
         }
-        .alert("Import", isPresented: Binding(get: { importer.errorMessage != nil }, set: { if !$0 { importer.errorMessage = nil } })) {
+        .alert(
+            "Import",
+            isPresented: Binding(get: { importer.errorMessage != nil }, set: { if !$0 { importer.errorMessage = nil } })
+        ) {
             Button("OK") { importer.errorMessage = nil }
         } message: {
             Text(importer.errorMessage ?? "")
         }
-        .alert("Which side did you play?", isPresented: Binding(get: { !importer.pendingSideChoice.isEmpty }, set: { _ in })) {
+        .alert(
+            "Which side did you play?",
+            isPresented: Binding(get: { !importer.pendingSideChoice.isEmpty }, set: { _ in })
+        ) {
             Button("White") { importer.resolveSide(.white) }
             Button("Black") { importer.resolveSide(.black) }
             Button("Leave as is") { importer.resolveSide(nil) }
         } message: {
-            Text("\(importer.pendingSideChoice.count) imported game\(importer.pendingSideChoice.count == 1 ? "" : "s") had neither player matching your names. Add your names in Settings to skip this next time.")
+            Text(
+                "\(importer.pendingSideChoice.count) imported game\(importer.pendingSideChoice.count == 1 ? "" : "s") had neither player matching your names. Add your names in Settings to skip this next time."
+            )
         }
     }
 }
@@ -118,8 +138,12 @@ struct ImportStatusBar: View {
                 Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.praise)
                 Text(msg).font(.callout).lineLimit(1)
                 Spacer()
-                Button { importer.message = nil } label: { Image(systemName: "xmark") }
-                    .buttonStyle(.plain).foregroundStyle(.secondary).help("Dismiss")
+                Button {
+                    importer.message = nil
+                } label: {
+                    Image(systemName: "xmark")
+                }
+                .buttonStyle(.plain).foregroundStyle(.secondary).help("Dismiss")
             }
         }
         .padding(.horizontal, 14).padding(.vertical, 8)
@@ -141,9 +165,10 @@ struct WelcomeView: View {
         VStack(alignment: .leading, spacing: 18) {
             Text("Think first. Then look.")
                 .font(.largeTitle.weight(.semibold))
-            Text("This app has one objective: to improve your critical thinking in chess. Rapid games only, no engine, no coach. Hide what comes next, decide what you would play and why, then compare with what you did. The verdicts are yours; the Journal shows where your thinking fails.")
-                .font(.title3).foregroundStyle(.secondary)
-                
+            Text(
+                "This app has one objective: to improve your critical thinking in chess. Rapid games only, no engine, no coach. Hide what comes next, decide what you would play and why, then compare with what you did. The verdicts are yours; the Journal shows where your thinking fails."
+            )
+            .font(.title3).foregroundStyle(.secondary)
 
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 8) {
@@ -154,17 +179,42 @@ struct WelcomeView: View {
                 siteRow(.lichess, $lichessUser, prompt: "lichess username")
                 siteRow(.worldchess, $worldchessId, prompt: "worldchess.com username (the @name) or player id")
                 HStack(spacing: 12) {
-                    Button { importer.refresh(chesscom: chesscomUser, lichess: lichessUser, worldchess: worldchessId) } label: {
+                    Button {
+                        importer.refresh(chesscom: chesscomUser, lichess: lichessUser, worldchess: worldchessId)
+                    } label: {
                         Label("Refresh", systemImage: "arrow.clockwise")
                     }
                     .help("Fetch games newer than the library holds, from every site set above (⌘R)")
-                    .disabled([chesscomUser, lichessUser, worldchessId].allSatisfy { $0.trimmingCharacters(in: .whitespaces).isEmpty })
-                    Button { importer.openFiles() } label: { Label("Import PGN files…", systemImage: "doc.badge.plus") }
-                    Button { importer.pasteFromClipboard() } label: { Label("Paste PGN", systemImage: "doc.on.clipboard") }
+                    .disabled(
+                        [chesscomUser, lichessUser, worldchessId].allSatisfy {
+                            $0.trimmingCharacters(in: .whitespaces).isEmpty
+                        })
+                    Button {
+                        importer.openFiles()
+                    } label: {
+                        Label("Import PGN files…", systemImage: "doc.badge.plus")
+                    }
+                    Button {
+                        importer.pasteFromClipboard()
+                    } label: {
+                        Label("Paste PGN", systemImage: "doc.on.clipboard")
+                    }
                     Text("or drop PGN files on the sidebar").font(.caption).foregroundStyle(.tertiary)
                 }
                 .disabled(importer.busy)
                 .padding(.top, 4)
+                if store.count == 0 {
+                    HStack(spacing: 8) {
+                        Button {
+                            importer.importSample()
+                        } label: {
+                            Label("Try a sample game", systemImage: "play.circle")
+                        }
+                        Text("no games to hand? Morphy's Opera Game, 1858 — delete it once yours are in").font(.caption)
+                            .foregroundStyle(.tertiary)
+                    }
+                    .disabled(importer.busy)
+                }
             }
             .card()
 
@@ -185,8 +235,12 @@ struct WelcomeView: View {
 
             if !store.dueReviews().isEmpty {
                 let due = store.dueReviews()
-                Button { open(due[0].id) } label: {
-                    Label("Review due: vs \(due[0].opponent)\(due.count > 1 ? " and \(due.count - 1) more" : "") — re-guess the critical moments", systemImage: "clock.badge.exclamationmark")
+                Button {
+                    open(due[0].id)
+                } label: {
+                    Label(
+                        "Review due: vs \(due[0].opponent)\(due.count > 1 ? " and \(due.count - 1) more" : "") — re-guess the critical moments",
+                        systemImage: "clock.badge.exclamationmark")
                 }
                 .controlSize(.large)
                 .buttonStyle(.borderedProminent)
@@ -194,8 +248,12 @@ struct WelcomeView: View {
             }
 
             if let next = store.queue(limit: 1).first, !next.game.isReviewDue {
-                Button { open(next.id) } label: {
-                    Label("Up next: vs \(next.game.opponent) (\(next.reasons.joined(separator: ", ")))", systemImage: "arrow.right.circle")
+                Button {
+                    open(next.id)
+                } label: {
+                    Label(
+                        "Up next: vs \(next.game.opponent) (\(next.reasons.joined(separator: ", ")))",
+                        systemImage: "arrow.right.circle")
                 }
                 .controlSize(.large)
                 .buttonStyle(.borderedProminent)
@@ -205,7 +263,8 @@ struct WelcomeView: View {
                 Text("The loop").font(.headline)
                 ForEach(Array(ChecklistStep.allCases.enumerated()), id: \.element) { i, step in
                     HStack(alignment: .top, spacing: 8) {
-                        Text("\(i + 1).").monospacedDigit().foregroundStyle(.secondary).frame(width: 20, alignment: .trailing)
+                        Text("\(i + 1).").monospacedDigit().foregroundStyle(.secondary).frame(
+                            width: 20, alignment: .trailing)
                         Text(step.title)
                     }
                     .font(.callout)
@@ -213,8 +272,10 @@ struct WelcomeView: View {
             }
             .card()
 
-            Text("On the board: → reveals the next move · ⌥→ jumps to your next move · space plays through · Return writes a note")
-                .font(.caption).foregroundStyle(.tertiary)
+            Text(
+                "On the board: → reveals the next move · ⌥→ jumps to your next move · space plays through · Return writes a note"
+            )
+            .font(.caption).foregroundStyle(.tertiary)
         }
         .padding(32)
         .frame(maxWidth: 720, maxHeight: .infinity, alignment: .topLeading)

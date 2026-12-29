@@ -75,14 +75,21 @@ final class ImportController {
         run { await self.importText(text, source: "paste") }
     }
 
+    /// The bundled sample game, for a first look before your own games are in.
+    func importSample() {
+        run { await self.importText(SampleGame.pgn, source: "sample", extraNames: [SampleGame.player]) }
+    }
+
     /// `all` pulls the whole history; otherwise the most recent 50.
     func download(site: OnlineGames.Site, identifier: String, all: Bool) {
         run {
             self.progress = "Contacting \(site.rawValue)…"
             do {
                 let known = site == .worldchess ? self.store.existingFingerprints() : []
-                let pgn = try await OnlineGames.fetchPGN(site: site, identifier: identifier, max: all ? nil : 50,
-                                                         knownLinks: known) { [weak self] line in
+                let pgn = try await OnlineGames.fetchPGN(
+                    site: site, identifier: identifier, max: all ? nil : 50,
+                    knownLinks: known
+                ) { [weak self] line in
                     self?.progress = line
                 }
                 // Everything from the site is yours by definition: your identifier is one of the players.
@@ -91,7 +98,9 @@ final class ImportController {
             } catch is CancellationError {
                 self.message = "Download cancelled."
             } catch {
-                Log.importer.error("download from \(site.rawValue, privacy: .public) failed: \(error.localizedDescription, privacy: .public)")
+                Log.importer.error(
+                    "download from \(site.rawValue, privacy: .public) failed: \(error.localizedDescription, privacy: .public)"
+                )
                 self.message = nil
                 self.errorMessage = error.localizedDescription
             }
@@ -105,8 +114,10 @@ final class ImportController {
     }
 
     func refresh(chesscom: String, lichess: String, worldchess: String) {
-        let sites: [(OnlineGames.Site, String)] = [(.chesscom, chesscom), (.lichess, lichess), (.worldchess, worldchess)]
-            .filter { !$0.1.trimmingCharacters(in: .whitespaces).isEmpty }
+        let sites: [(OnlineGames.Site, String)] = [
+            (.chesscom, chesscom), (.lichess, lichess), (.worldchess, worldchess),
+        ]
+        .filter { !$0.1.trimmingCharacters(in: .whitespaces).isEmpty }
         guard !sites.isEmpty else {
             errorMessage = "Set a chess.com or lichess username, or a worldchess player id, on the welcome page first."
             return
@@ -119,8 +130,10 @@ final class ImportController {
                     let known = self.store.existingFingerprints()
                     // No cap on a refresh: the stop rules (known game, month unchanged, older
                     // than the newest stored) end it. A cap would drop games for good.
-                    let pgn = try await OnlineGames.fetchPGN(site: site, identifier: identifier, max: nil, knownLinks: known,
-                                                             stopAtKnown: true, since: self.store.newestDate(source: site.rawValue)) { [weak self] line in
+                    let pgn = try await OnlineGames.fetchPGN(
+                        site: site, identifier: identifier, max: nil, knownLinks: known,
+                        stopAtKnown: true, since: self.store.newestDate(source: site.rawValue)
+                    ) { [weak self] line in
                         self?.progress = line
                     }
                     let before = self.store.count
@@ -150,14 +163,18 @@ final class ImportController {
         let parsed = await GameImporter.parseAll(text, source: source, myNames: names) { [weak self] done, total in
             self?.progress = "Parsing game \(done.formatted()) of \(total.formatted())…"
         }
-        if Task.isCancelled { message = "Import cancelled."; return }
+        if Task.isCancelled {
+            message = "Import cancelled."
+            return
+        }
         if parsed.games.isEmpty, parsed.notRapid > 0 {
             message = "No rapid games among the \(parsed.notRapid.formatted()) found — this app keeps rapid games only."
             return
         }
         guard !parsed.games.isEmpty else {
             message = nil
-            errorMessage = parsed.skipped > 0 ? "No playable games found in that PGN." : "Nothing that looks like a PGN game."
+            errorMessage =
+                parsed.skipped > 0 ? "No playable games found in that PGN." : "Nothing that looks like a PGN game."
             return
         }
         progress = "Saving \(parsed.games.count.formatted()) games…"
@@ -165,8 +182,13 @@ final class ImportController {
         let fresh = parsed.games.filter { !known.contains($0.fingerprint) }
         let added = await store.add(fresh)
         let dup = parsed.games.count - added - store.lastAddFailed
-        var parts = ["\(added.formatted()) game\(added == 1 ? "" : "s") added" + (Task.isCancelled ? " before you cancelled" : "")]
-        if store.lastAddFailed > 0 { parts.append("\(store.lastAddFailed.formatted()) could not be saved (see the log)") }
+        var parts = [
+            "\(added.formatted()) game\(added == 1 ? "" : "s") added"
+                + (Task.isCancelled ? " before you cancelled" : "")
+        ]
+        if store.lastAddFailed > 0 {
+            parts.append("\(store.lastAddFailed.formatted()) could not be saved (see the log)")
+        }
         if dup > 0 { parts.append("\(dup.formatted()) already in the library") }
         if parsed.skipped > 0 { parts.append("\(parsed.skipped) skipped") }
         if parsed.notRapid > 0 { parts.append("\(parsed.notRapid.formatted()) not rapid, left out") }
@@ -174,7 +196,9 @@ final class ImportController {
         Log.importer.info("import from \(source, privacy: .public): \(self.message ?? "", privacy: .public)")
         errorMessage = nil
         if parsed.unknownSide > 0, added > 0 {
-            let unknown: [UUID] = fresh.filter { StoredGame.myColor(in: $0.headers, myNames: names) == nil }.map { $0.id }
+            let unknown: [UUID] = fresh.filter { StoredGame.myColor(in: $0.headers, myNames: names) == nil }.map {
+                $0.id
+            }
             if !unknown.isEmpty { pendingSideChoice = unknown }
         }
     }
