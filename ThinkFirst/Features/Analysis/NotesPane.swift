@@ -40,6 +40,8 @@ private struct ThinkForm: View {
         VStack(alignment: .leading, spacing: 14) {
             if model.atRoot {
                 rootSection
+            } else if model.currentStep == .play {
+                playThroughSection
             } else if model.isMyTurn {
                 myTurnSection
             } else {
@@ -70,6 +72,39 @@ private struct ThinkForm: View {
                       placeholder: "First impressions, where it turned…", template: AnalysisModel.gameTemplate, minHeight: 120,
                       focusToken: model.noteFocusToken,
                       onNavigate: { step in if step > 0 { model.forward() } else { model.back() }; model.focusNote() })
+        }
+    }
+
+    // First pass: watch, mark where it turned, write a line. Candidates, verdicts and
+    // reasons belong to "Think and judge" and stay out of the way until this step is done.
+    private var playThroughSection: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                Text("Play through").font(.headline)
+                HelpButton(topic: .steps)
+                Spacer()
+                Text("→ or space to play on").font(.caption).foregroundStyle(.secondary)
+            }
+            Text("Watch the game once without judging it. Mark the positions where it turned and move on.")
+                .font(.callout).foregroundStyle(.secondary)
+            HStack(spacing: 8) {
+                Toggle(isOn: Binding(get: { model.revisit }, set: { _ in model.toggleRevisit() })) {
+                    Label(model.revisit ? "Marked to come back to" : "Come back to this position", systemImage: model.revisit ? "bookmark.fill" : "bookmark")
+                }
+                .toggleStyle(.button).controlSize(.small)
+                .tint(model.revisit ? Theme.accent : .secondary)
+                .help("Mark this position for the second pass (R)")
+                if !model.revisitIDs.isEmpty {
+                    Text("\(model.revisitIDs.count) marked").font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer()
+            }
+            NoteField(title: "Game notes", symbol: "doc.text", text: $model.impressions,
+                      placeholder: "First impressions, where it turned…", template: AnalysisModel.gameTemplate, minHeight: 120,
+                      focusToken: model.noteFocusToken,
+                      onNavigate: { step in if step > 0 { model.forward() } else { model.back() }; model.focusNote() })
+            Text("Candidates, verdicts and reasons come in “Think and judge”. Press Done above when you have watched the game.")
+                .font(.caption).foregroundStyle(.secondary)
         }
     }
 

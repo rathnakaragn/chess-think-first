@@ -82,6 +82,8 @@ final class SnapshotTests: XCTestCase {
         let model = AnalysisModel(game: store.load(store.summaries[0].id)!, store: store, hideFuture: false)
         model.toEnd(); model.back(); model.verdict = .mistake
         model.comment = "## Candidates\n- Nxf7 wins the exchange **if** the king must take\n- Qf3 keeps the pin\n\n## Threats\nNothing concrete; _h6_ comes next\n\n## Plan\nTrade into the endgame with `Nxf7`?"
+        _ = try snapshot(SplitProbe(store: store, importer: importer, library: LibraryModel()) { AnalysisView(model: model) }, size: size, name: "analysis-playthrough")
+        model.toggle(.play)                              // step 1 done: the judging panel
         _ = try snapshot(SplitProbe(store: store, importer: importer, library: LibraryModel()) { AnalysisView(model: model) }, size: size, name: "analysis-split")
         model.forward()                                  // 6... Kxf7: now my turn
         _ = try snapshot(SplitProbe(store: store, importer: importer, library: LibraryModel()) { AnalysisView(model: model) }, size: size, name: "analysis-myturn")

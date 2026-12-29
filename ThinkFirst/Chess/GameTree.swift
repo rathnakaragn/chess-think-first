@@ -96,13 +96,14 @@ enum MoveVerdict: Int, Codable, CaseIterable, Identifiable {
     }
 }
 
-/// Why a move went wrong — your own diagnosis, in the book's dimensions
-/// (material, time, quality of position) plus the thought-process errors.
-/// Counted across games in the Journal.
+/// Why a move went wrong — your own diagnosis, in the book's three dimensions
+/// (material, time as tempo, quality of position), the thought process behind the move,
+/// and what you did not know. The groups are the ones docs/METHOD.md names under
+/// "Improvement and reasons"; keep the two in step. Counted across games in the Journal.
 enum MistakeTag: String, Codable, CaseIterable, Identifiable {
-    // Material / tactics
+    // Material
     case missedThreat, missedTactic, calculation
-    // Time (tempo) and quality of position
+    // Time (tempo), then quality of position
     case wrongPlan, tempo, pieceActivity, pawnStructure, kingSafety
     // Thought process
     case impatience, overthoughtIntuitive, stoppedCalculating, autopilotOpening, timePressure, overconfidence
@@ -111,13 +112,16 @@ enum MistakeTag: String, Codable, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
-    enum Group: String, CaseIterable { case material = "Material & tactics", position = "Time & quality of position",
-                                       thinking = "Thought process", knowledge = "Knowledge" }
+    enum Group: String, CaseIterable {
+        case material = "Material", time = "Time", position = "Quality of position"
+        case thinking = "Thought process", knowledge = "Knowledge"
+    }
 
     var group: Group {
         switch self {
         case .missedThreat, .missedTactic, .calculation: return .material
-        case .wrongPlan, .tempo, .pieceActivity, .pawnStructure, .kingSafety: return .position
+        case .tempo: return .time
+        case .wrongPlan, .pieceActivity, .pawnStructure, .kingSafety: return .position
         case .impatience, .overthoughtIntuitive, .stoppedCalculating, .autopilotOpening, .timePressure, .overconfidence: return .thinking
         case .openingKnowledge, .endgameTechnique: return .knowledge
         }

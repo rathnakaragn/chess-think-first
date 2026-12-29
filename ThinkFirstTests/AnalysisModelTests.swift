@@ -445,7 +445,11 @@ final class AnalysisModelTests: XCTestCase {
     func testMistakeTagsRoundTripAndGroups() {
         XCTAssertEqual(MistakeTag.tags(in: .thinking).count, 6)
         XCTAssertEqual(MistakeTag(rawValue: "impatience")?.label, "Impulsive / rushed")
-        XCTAssertEqual(Set(MistakeTag.allCases.map(\.group)).count, 4)
+        XCTAssertEqual(Set(MistakeTag.allCases.map(\.group)).count, 5)
+        XCTAssertEqual(MistakeTag.tags(in: .time), [.tempo], "time is tempo; time pressure is thought process")
+        XCTAssertEqual(MistakeTag.timePressure.group, .thinking)
+        XCTAssertEqual(MistakeTag.Group.allCases.map(\.rawValue),
+                       ["Material", "Time", "Quality of position", "Thought process", "Knowledge"])
     }
 
     func testRedLightsAndAfterCheck() {

@@ -131,7 +131,7 @@ reveal, judge, write the lesson, move on.
   whether it was among the candidates you listed before it. A verdict of ?!, ? or ??
   asks for the **better move** first: pick a line you already looked at or play it on
   the board, say why it is better, then why you missed it (reasons grouped as the book
-  does: material and tactics, time and quality of position, thought process, knowledge).
+  does: material, time, quality of position, thought process, knowledge).
   Later, after checking elsewhere, mark the improvement **confirmed** or **refuted**;
   the app never checks anything itself. For the move just played: your verdict
   (!!, !, !?, ?!, ?, ??) and, for errors, *why* (missed threat, calculation, wrong plan,

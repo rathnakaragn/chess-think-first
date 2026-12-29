@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+Play through shows its own panel (revisit mark and game notes); candidates, verdicts
+and reasons appear from Think and judge on.
+Reason groups follow the book: Material, Time, Quality of position, Thought process,
+Knowledge; the help names the same five.
+
 ## 0.4.0 — 2026-12-29
 
 Help: the Journal's goal-line paragraph is left out of the App Store build, which has

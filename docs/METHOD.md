@@ -4,7 +4,7 @@ Think First follows *How to Analyze Your Games — A ChessDojo Guide* by Jesse K
 
 ## The three steps
 
-**Play through.** Watch the game once with the next moves hidden, one move a second. Notice where it turned. Mark positions to revisit. Write a line in the game notes.
+**Play through.** Watch the game once with the next moves hidden, one move a second. Notice where it turned. Mark positions to revisit. Write a line in the game notes. The panel shows only those two things until you press Done; candidates, verdicts and reasons come in the next step.
 
 **Think and judge.** At each of your moves, list candidates before you look, then reveal what you played and judge it. A mistake needs a better move and a reason. Flag the critical moments. Answer your question.
 
@@ -42,7 +42,7 @@ Candidates and assessment come before the reveal, the verdict after, so the move
 
 A move is not a mistake until you have found something better. The **improvement** is the better move with a sentence on why. If you cannot find one, the move stays unjudged, which is an honest result too.
 
-The **reason** is why you did not play it, in the book's four dimensions: material (a miscount, a hanging piece, a pawn grab), time (too fast, too slow, time pressure), quality of position (wrong plan, wrong trade, wrong structure), thought process (never considered it, stopped calculating a move early, assumed instead of checked, ignored the threat). The improvement fixes one game; the reason reveals the pattern.
+The **reason** is why you did not play it. The first three groups are the book's dimensions of the game: material (a missed threat, a missed tactic, a miscount), time (a wasted tempo) and quality of position (wrong plan, piece activity, pawn structure, king safety). The other two are about you: thought process (rushed, overthought, stopped calculating too early, autopilot, time pressure, overconfidence) and knowledge (an opening line or an endgame technique you did not know). The improvement fixes one game; the reason reveals the pattern.
 
 ## After-check
 
